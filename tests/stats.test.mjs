@@ -7,8 +7,9 @@ import { readFileSync } from 'node:fs';
 const html = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
 const core = html.match(/\/\/ <stats-core>([\s\S]*?)\/\/ <\/stats-core>/);
 if (!core) throw new Error('Brak bloku // <stats-core> … // </stats-core> w app/index.html');
-const { addMonths, statsWindow, prevWindow, sumByCat, daysStarted, fmtDelta, fmtTotal, dayHeading, timeRange, manualDefaults } = new Function(
+const { addMonths, periodLabel, statsWindow, prevWindow, sumByCat, daysStarted, fmtDelta, fmtTotal, dayHeading, timeRange, manualDefaults } = new Function(
   core[1] + `; return { addMonths, statsWindow, prevWindow, sumByCat, daysStarted, fmtDelta,
+    periodLabel: typeof periodLabel !== 'undefined' ? periodLabel : undefined,
     fmtTotal: typeof fmtTotal !== 'undefined' ? fmtTotal : undefined,
     dayHeading: typeof dayHeading !== 'undefined' ? dayHeading : undefined,
     timeRange: typeof timeRange !== 'undefined' ? timeRange : undefined,
@@ -139,4 +140,49 @@ test('manualDefaults: godzinę temu, w dół do 5 min, data startu', () => {
   assert.deepEqual(manualDefaults(d('2026-12-03T13:58')), { date: '2026-12-03', time: '12:55' });
   assert.deepEqual(manualDefaults(d('2026-12-04T00:30')), { date: '2026-12-03', time: '23:30' });
   assert.deepEqual(manualDefaults(d('2026-03-29T03:10')), { date: '2026-03-29', time: '01:10' });
+});
+
+test('statsWindow calendar z offsetem: poprzednie okresy', () => {
+  const now = d('2026-12-03T14:20');
+  const m = statsWindow('month', 'calendar', now, -1);
+  assert.equal(iso(m.start), '2026-11-01 00:00');
+  assert.equal(iso(m.end), '2026-12-01 00:00');
+  assert.equal(iso(statsWindow('month', 'calendar', d('2026-03-31T10:00'), -1).start), '2026-02-01 00:00');
+  const w = statsWindow('week', 'calendar', now, -1);
+  assert.equal(iso(w.start), '2026-11-23 00:00');
+  assert.equal(iso(w.end), '2026-11-30 00:00');
+  const w2 = statsWindow('week', 'calendar', d('2026-03-31T12:00'), -1);
+  assert.equal(iso(w2.start), '2026-03-23 00:00');
+  assert.equal(iso(w2.end), '2026-03-30 00:00');
+  assert.equal(w2.buckets.length, 7);
+  const t = statsWindow('today', 'calendar', now, -2);
+  assert.equal(iso(t.start), '2026-12-01 00:00');
+  assert.equal(iso(t.end), '2026-12-02 00:00');
+  assert.equal(t.buckets.length, 8);
+  const y = statsWindow('year', 'calendar', now, -1);
+  assert.equal(iso(y.start), '2025-01-01 00:00');
+  assert.equal(iso(y.end), '2026-01-01 00:00');
+});
+test('statsWindow rolling ignoruje offset', () => {
+  const now = d('2026-12-03T14:20');
+  assert.equal(iso(statsWindow('week', 'rolling', now, -3).start), iso(statsWindow('week', 'rolling', now).start));
+});
+test('prevWindow z offsetem: cały poprzedni okres', () => {
+  const p = prevWindow('month', 'calendar', d('2026-12-03T14:20'), -1);
+  assert.equal(iso(p.start), '2026-10-01 00:00');
+  assert.equal(iso(p.end), '2026-11-01 00:00');
+});
+test('periodLabel', () => {
+  const now = d('2026-12-03T14:20');
+  assert.equal(periodLabel('today', d('2026-12-03T00:00'), now), 'Dzisiaj');
+  assert.equal(periodLabel('today', d('2026-12-02T00:00'), now), 'Wczoraj');
+  assert.equal(periodLabel('today', d('2026-12-01T00:00'), now), 'wtorek, 1 grudnia');
+  assert.equal(periodLabel('week', d('2026-11-23T00:00'), now), '23–29 listopada');
+  assert.equal(periodLabel('week', d('2025-12-29T00:00'), now), '29 gru – 4 sty');
+  assert.equal(periodLabel('week', d('2025-11-24T00:00'), now), '24–30 listopada 2025');
+  assert.equal(periodLabel('month', d('2026-11-01T00:00'), now), 'listopad 2026');
+  assert.equal(periodLabel('year', d('2025-01-01T00:00'), now), '2025');
+});
+test('daysStarted dla pełnego miesiąca', () => {
+  assert.equal(daysStarted(d('2026-11-01T00:00'), new Date(+d('2026-12-01T00:00') - 1)), 30);
 });

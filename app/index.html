@@ -403,6 +403,25 @@
       gap: 6px;
       margin-bottom: 14px;
     }
+    .period-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      margin: -6px 0 10px;
+    }
+    .period-nav[hidden] { display: none; }
+    .period-btn {
+      border: none;
+      background: transparent;
+      color: var(--on-surface);
+      font-size: 22px;
+      line-height: 1;
+      min-width: 44px;
+      min-height: 44px;
+      cursor: pointer;
+    }
+    .period-btn:disabled { color: var(--on-surface-muted); opacity: 0.4; cursor: default; }
     .mode-btn {
       border: 1px solid var(--border);
       background: transparent;
@@ -779,7 +798,7 @@
     <!-- TAB 2: STATS -->
     <section id="tab-stats" class="tab-view">
       <div class="segmented">
-        <button class="seg-btn active" data-range="today">Dzisiaj</button>
+        <button class="seg-btn active" data-range="today">Dzień</button>
         <button class="seg-btn" data-range="week">Tydzień</button>
         <button class="seg-btn" data-range="month">Miesiąc</button>
         <button class="seg-btn" data-range="year">Rok</button>
@@ -787,6 +806,11 @@
       <div class="mode-switch" id="modeSwitch">
         <button class="mode-btn active" data-mode="calendar"></button>
         <button class="mode-btn" data-mode="rolling"></button>
+      </div>
+      <div class="period-nav" id="periodNav">
+        <button class="period-btn" id="periodPrev" aria-label="Poprzedni okres">‹</button>
+        <span class="period-label" id="periodLabel" aria-live="polite"></span>
+        <button class="period-btn" id="periodNext" aria-label="Następny okres">›</button>
       </div>
       <div class="tiles" id="statTiles"></div>
 
@@ -1179,9 +1203,13 @@
     const dayLabel = a => `${DAY_NAMES[a.getDay()]} ${String(a.getDate()).padStart(2, '0')}`;
     const monthLabel = a => MONTHS_SHORT[a.getMonth()];
 
-    function statsWindow(range, mode, now) {
-      const today = startOfDay(now);
+    // offset ≤ 0: kalendarzowo przesuwa okno o tyle jednostek wstecz; kroczący go ignoruje
+    function statsWindow(range, mode, now, offset = 0) {
       const rolling = mode === 'rolling';
+      if (!rolling && offset) {
+        now = { today: () => addDays(now, offset), week: () => addDays(now, 7 * offset), month: () => addMonths(now, offset), year: () => addMonths(now, 12 * offset) }[range]();
+      }
+      const today = startOfDay(now);
       let start, end;
       if (range === 'today') {
         if (rolling) {
@@ -1206,13 +1234,29 @@
       return { start, end, buckets: splitBy(start, end, a => addMonths(a, 1), monthLabel) };
     }
 
-    function prevWindow(range, mode, now) {
+    function prevWindow(range, mode, now, offset = 0) {
+      if (offset < 0 && mode !== 'rolling') {
+        return { start: statsWindow(range, 'calendar', now, offset - 1).start, end: statsWindow(range, 'calendar', now, offset).start };
+      }
       const { start } = statsWindow(range, mode, now);
       // Kalendarzowo: o jednostkę kalendarzową; kroczący: o długość okna. Koniec = przesunięte „teraz”, więc oba okresy są równej długości.
       const back = mode === 'rolling'
         ? { today: a => addHours(a, -24), week: a => addDays(a, -7), month: a => addDays(a, -30), year: a => addMonths(a, -12) }[range]
         : { today: a => addDays(a, -1), week: a => addDays(a, -7), month: a => addMonths(a, -1), year: a => addMonths(a, -12) }[range];
       return { start: back(start), end: back(now) };
+    }
+
+    // Etykieta okresu rozpoczynającego się w start (do nawigacji i porównania)
+    function periodLabel(range, start, now) {
+      if (range === 'today') return dayHeading(localDateStr(start), now);
+      if (range === 'month') return start.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' });
+      if (range === 'year') return String(start.getFullYear());
+      const last = addDays(start, 6);
+      const dm = a => a.toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' });
+      const text = start.getMonth() === last.getMonth()
+        ? `${start.getDate()}–${dm(last)}`
+        : `${start.getDate()} ${MONTHS_SHORT[start.getMonth()].toLowerCase()} – ${last.getDate()} ${MONTHS_SHORT[last.getMonth()].toLowerCase()}`;
+      return last.getFullYear() === now.getFullYear() ? text : `${text} ${last.getFullYear()}`;
     }
 
     // Sekundy per kategoria dla wpisów ze start ≤ startTs < min(end, now)
@@ -1286,6 +1330,7 @@
     let statsMode = 'calendar';
     let statsFilter = 'all';
     let selectedBarIdx = null;
+    let statsOffset = 0;
 
     function generateDemoEntries() {
       const list = [];
@@ -1515,10 +1560,10 @@
     }
 
     const MODE_LABELS = {
-      today: ['Od północy', 'Ostatnie 24 h'],
-      week: ['Ten tydzień', 'Ostatnie 7 dni'],
-      month: ['Ten miesiąc', 'Ostatnie 30 dni'],
-      year: ['Ten rok', 'Ostatnie 12 mies.']
+      today: ['Kalendarzowo', 'Ostatnie 24 h'],
+      week: ['Kalendarzowo', 'Ostatnie 7 dni'],
+      month: ['Kalendarzowo', 'Ostatnie 30 dni'],
+      year: ['Kalendarzowo', 'Ostatnie 12 mies.']
     };
     const PREV_LABELS = {
       today: ['wczoraj o tej porze', 'poprzednie 24 h'],
@@ -1531,8 +1576,9 @@
     function renderStats() {
       const now = new Date();
       const modeIdx = statsMode === 'rolling' ? 1 : 0;
-      const win = statsWindow(statsRange, statsMode, now);
-      const prev = prevWindow(statsRange, statsMode, now);
+      if (statsMode === 'rolling') statsOffset = 0;
+      const win = statsWindow(statsRange, statsMode, now, statsOffset);
+      const prev = prevWindow(statsRange, statsMode, now, statsOffset);
       const catTotals = sumByCat(entries, win.start, win.end, now);
       const prevTotals = sumByCat(entries, prev.start, prev.end, now);
       const totalSec = sumOf(catTotals);
@@ -1546,15 +1592,20 @@
         b.classList.toggle('active', i === modeIdx);
       });
 
+      const periodNav = document.getElementById('periodNav');
+      periodNav.hidden = statsMode === 'rolling';
+      document.getElementById('periodLabel').textContent = periodLabel(statsRange, win.start, now);
+      document.getElementById('periodNext').disabled = statsOffset === 0;
+
       // Kafelki (z filtrem kategorii)
       const cur = pick(catTotals), before = pick(prevTotals);
       const filterCat = statsFilter === 'all' ? null : catById(categories, statsFilter);
       const suffix = filterCat ? ` · ${escapeHtml(filterCat.icon)}` : '';
       const tiles = [];
       if (statsRange !== 'today') {
-        tiles.push(`<div class="tile"><div class="tile-label">Średnio dziennie${suffix}</div><div class="tile-value">${fmtDuration(cur / daysStarted(win.start, now))}</div></div>`);
+        tiles.push(`<div class="tile"><div class="tile-label">Średnio dziennie${suffix}</div><div class="tile-value">${fmtDuration(cur / daysStarted(win.start, new Date(Math.min(+now, +win.end - 1))))}</div></div>`);
       }
-      tiles.push(`<div class="tile ${statsRange === 'today' ? 'wide' : 'cmp'}"><div class="tile-label">vs ${PREV_LABELS[statsRange][modeIdx]}${suffix}</div><div class="tile-value">${fmtDelta(cur, before)}</div></div>`);
+      tiles.push(`<div class="tile ${statsRange === 'today' ? 'wide' : 'cmp'}"><div class="tile-label">vs ${statsOffset < 0 ? periodLabel(statsRange, prev.start, now) : PREV_LABELS[statsRange][modeIdx]}${suffix}</div><div class="tile-value">${fmtDelta(cur, before)}</div></div>`);
       document.getElementById('statTiles').innerHTML = tiles.join('');
 
       // Donut SVG (wszystkie kategorie)
@@ -1974,6 +2025,7 @@
         document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         statsRange = btn.dataset.range;
+        statsOffset = 0;
         selectedBarIdx = null;
         renderStats();
       };
@@ -1982,10 +2034,19 @@
     document.querySelectorAll('.mode-btn').forEach(btn => {
       btn.onclick = () => {
         statsMode = btn.dataset.mode;
+        statsOffset = 0;
         selectedBarIdx = null;
         renderStats();
       };
     });
+
+    function shiftPeriod(n) {
+      statsOffset = Math.min(0, statsOffset + n);
+      selectedBarIdx = null;
+      renderStats();
+    }
+    document.getElementById('periodPrev').onclick = () => shiftPeriod(-1);
+    document.getElementById('periodNext').onclick = () => shiftPeriod(1);
 
     // Live ticker
     setInterval(() => {
