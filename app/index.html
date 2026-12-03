@@ -866,11 +866,11 @@
           <input type="text" class="form-control" id="newCatIcon" maxlength="16" placeholder="🙂" style="text-align:center;" />
         </div>
       </div>
+      <div class="icon-hints" id="iconHints" style="display:flex;gap:6px;margin-bottom:12px;"></div>
       <div class="form-group">
         <label class="form-label">Kolor</label>
         <div class="swatches" id="newCatColors"></div>
       </div>
-      <div class="icon-hints" id="iconHints" style="display:flex;justify-content:space-between;margin-bottom:8px;"></div>
       <button class="btn btn-primary" style="width:100%;margin-top:6px;" id="addCategoryBtn">Dodaj kategorię</button>
       <button class="btn" style="width:100%;margin-top:6px;display:none;" id="cancelCategoryEditBtn">Anuluj</button>
     </div>
@@ -1783,7 +1783,8 @@
             ? `<button class="mini-btn" onclick="removeCategory('${c.id}')" aria-label="Usuń kategorię: ${escapeHtml(c.name)}">🗑️</button>`
             : `<button class="mini-btn blocked" aria-label="Usuń kategorię: ${escapeHtml(c.name)}" onclick="alert('${activeSession && activeSession.category === c.id ? 'Zatrzymaj stoper, aby usunąć tę kategorię.' : 'Musi zostać co najmniej jedna kategoria.'}')">🗑️</button>`}
         </div>`).join('');
-      const colors = freeColors(categories, editingCatId);
+      let colors = freeColors(categories, editingCatId);
+      if (editingCatId && !colors.includes(newCatColor) && catById(categories, editingCatId).color === newCatColor) colors = [newCatColor, ...colors];
       if (!colors.includes(newCatColor)) newCatColor = colors[0];
       document.getElementById('newCatColors').innerHTML = colors.map(col =>
         `<div class="swatch ${col === newCatColor ? 'selected' : ''}" style="background:${col}" onclick="pickCatColor('${col}')"></div>`).join('');
@@ -1938,7 +1939,7 @@
     if (capApp) capApp.addListener('backButton', () => document.querySelector('.modal-backdrop.open') ? closeSheet() : capApp.exitApp());
     document.getElementById('addCategoryBtn').onclick = addCategoryFromForm;
     document.getElementById('cancelCategoryEditBtn').onclick = cancelCategoryEdit;
-    document.getElementById('iconHints').innerHTML = ICON_HINTS.map(e => `<button type="button" class="mini-btn" onclick="document.getElementById('newCatIcon').value='${e}'">${e}</button>`).join('');
+    document.getElementById('iconHints').innerHTML = ICON_HINTS.map(e => `<button type="button" class="mini-btn" style="flex:1;min-width:0;height:40px;padding:0;" onclick="document.getElementById('newCatIcon').value='${e}'">${e}</button>`).join('');
     if (!DEMO) document.getElementById('seedDemoBtn').remove();
     else document.getElementById('seedDemoBtn').onclick = () => {
       entries = generateDemoEntries();
