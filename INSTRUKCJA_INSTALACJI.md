@@ -1,10 +1,10 @@
 # Mój Czas — instalacja na Androidzie (APK)
 
-Kod aplikacji: `docs/`. Każdy push na `main` uruchamia workflow **Build Android APK**.
+Kod aplikacji: `app/`. Każdy push na `main` buduje APK i publikuje go jako wydanie `dev-<numer>` w [Releases](https://github.com/michkam89/my-time/releases).
 
 ## Instalacja / aktualizacja
-1. GitHub → **Actions** → ostatni udany przebieg → *Artifacts* → pobierz **MojCzas-Android-APK** (zip).
-2. Wypakuj `app-debug.apk` na telefonie i otwórz (zezwól na instalację z nieznanych źródeł).
+1. Pobierz na telefonie: https://github.com/michkam89/my-time/releases/latest/download/MojCzas.apk
+2. Otwórz `MojCzas.apk` (zezwól na instalację z nieznanych źródeł).
 3. Aktualizacja: zainstaluj nowy APK na stary — **nie odinstalowuj**, inaczej historia zniknie.
 
 Kopia danych: przycisk `💾` (eksport JSON).

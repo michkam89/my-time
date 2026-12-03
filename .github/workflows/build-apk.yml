@@ -5,6 +5,9 @@ on:
   push:
     branches: [ main ]
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -31,14 +34,21 @@ jobs:
         run: |
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init "Moj Czas" "pl.mojczas.tracker" --web-dir=docs
+          npx cap init "Moj Czas" "pl.mojczas.tracker" --web-dir=app
           npx cap add android
           npx cap sync android
 
       - name: Build APK
         run: cd android && ./gradlew assembleDebug
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MojCzas-Android-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+      # Każdy push na main = nowe wydanie; /releases/latest/download/MojCzas.apk wskazuje najnowsze
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk MojCzas.apk
+          git log -1 --format=%B > notes.md
+          gh release create "dev-${{ github.run_number }}" MojCzas.apk \
+            --target "$GITHUB_SHA" \
+            --title "Dev build #${{ github.run_number }} (${GITHUB_SHA::7})" \
+            --notes-file notes.md

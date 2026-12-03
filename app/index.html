@@ -713,8 +713,13 @@
     const ACTIVE_KEY = 'moj_czas_active_v1';
     const THEME_KEY = 'moj_czas_theme_v1';
 
-    let entries = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    let activeSession = JSON.parse(localStorage.getItem(ACTIVE_KEY) || 'null');
+    // Wersja demo (GH Pages): dane tylko w pamięci, znikają po odświeżeniu
+    const DEMO = false;
+    const mem = {};
+    const store = DEMO ? { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } } : localStorage;
+
+    let entries = JSON.parse(store.getItem(STORAGE_KEY) || 'null');
+    let activeSession = JSON.parse(store.getItem(ACTIVE_KEY) || 'null');
     let statsRange = 'today';
     let statsFilter = 'all';
     let selectedBarIdx = null;
@@ -760,12 +765,12 @@
 
     if (!entries) {
       entries = generateDemoEntries();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+      store.setItem(STORAGE_KEY, JSON.stringify(entries));
     }
 
     function saveAll() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-      localStorage.setItem(ACTIVE_KEY, JSON.stringify(activeSession));
+      store.setItem(STORAGE_KEY, JSON.stringify(entries));
+      store.setItem(ACTIVE_KEY, JSON.stringify(activeSession));
     }
 
     function fmtDuration(sec) {
@@ -1138,12 +1143,12 @@
     document.getElementById('entryCategory').innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('');
     document.getElementById('todayDateLabel').textContent = new Date().toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' });
 
-    const savedTheme = localStorage.getItem(THEME_KEY) || 'light';
+    const savedTheme = store.getItem(THEME_KEY) || 'light';
     document.documentElement.setAttribute('data-theme', savedTheme);
     document.getElementById('themeBtn').onclick = () => {
       const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', next);
-      localStorage.setItem(THEME_KEY, next);
+      store.setItem(THEME_KEY, next);
     };
 
     document.getElementById('exportBtn').onclick = () => {
@@ -1195,12 +1200,13 @@
     }, 1000);
 
     // PWA Install prompt & Service Worker
-    if ('serviceWorker' in navigator) {
+    if (!DEMO && 'serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
     let deferredPrompt = null;
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
+      if (DEMO) return;
       deferredPrompt = e;
       const btn = document.getElementById('installBtn');
       btn.style.display = 'flex';
