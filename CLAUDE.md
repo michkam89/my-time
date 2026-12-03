@@ -8,17 +8,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Local preview
 ```bash
 python3 -m http.server 8000 -d app          # real app (persists to localStorage)
-# demo exactly as Pages builds it:
-rm -rf /tmp/site && cp -r site /tmp/site && cp -r app /tmp/site/demo \
-  && sed -i 's/const DEMO = false;/const DEMO = true;/' /tmp/site/demo/index.html \
-  && python3 -m http.server 8000 -d /tmp/site
+# demo exactly as Pages builds it (writes _site/):
+.github/scripts/assemble-site.sh && python3 -m http.server 8000 -d _site
 ```
 The walkthrough screenshots in `site/img/` were captured with Playwright from `/demo/` at a 390×780 viewport. Regenerate them when the UI changes. Headless Chromium needs an emoji font (Noto Color Emoji) or the icons render as boxes.
 
 ## Architecture: one source, three outputs
 On every push to `main`, `app/` is turned into:
-1. **APK** (`.github/workflows/build-apk.yml`). CI generates the Capacitor project from scratch (`npm init`, `cap init --web-dir=app`, `cap add android`). `android/` and `package.json` are never committed. CI computes the version as the highest existing release tag `v<SERIES>.<n>` plus 1 (`.0` if there is none). The version goes into the app, the APK `versionName` and the release tag. `versionCode` is `run_number`, so it always increases. CI then publishes a GitHub Release with `MojCzas.apk`. The stable download URL is `releases/latest/download/MojCzas.apk`. To start a new series, edit `SERIES:` in the workflow. Builds are serialized (`concurrency`). Pushes touching only `**.md`, `site/**` or `pages.yml` do not build an APK.
-2. **GitHub Pages** (`.github/workflows/pages.yml`). It serves `site/` (landing page with walkthrough) plus a copy of `app/` at `/demo` with `DEMO = true`.
+1. **APK** (`.github/workflows/build-apk.yml`). CI generates the Capacitor project from scratch (`npm init`, `cap init --web-dir=app`, `cap add android`). `android/` and `package.json` are never committed. CI computes the version as the highest existing release tag `v<SERIES>.<n>` plus 1 (`.0` if there is none). The version goes into the app, the APK `versionName` and the release tag. `versionCode` is `run_number`, so it always increases. CI then publishes a GitHub Release with `MojCzas.apk`. The stable download URL is `releases/latest/download/MojCzas.apk`. To start a new series, edit `SERIES:` in the workflow. Builds are serialized (`concurrency`). Only pushes touching `app/**` build an APK.
+2. **GitHub Pages**, served from the `gh-pages` branch. `.github/scripts/assemble-site.sh` builds `_site/`: `site/` (landing page with walkthrough) plus a copy of `app/` at `/demo` with `DEMO = true`. `pages.yml` publishes it to the branch root on push to `main`, keeping `pr-preview/`.
+   - **PR previews** (`pr-preview.yml`): every PR gets `pr-preview/pr-<n>/` and a sticky comment with the link; it is removed when the PR closes.
 3. **PWA**: `sw.js` is network-first with a cache fallback for offline use.
 
 ## Load-bearing strings: CI seds them and fails via `grep -q` if they change

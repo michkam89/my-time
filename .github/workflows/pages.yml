@@ -6,34 +6,24 @@ on:
     branches: [ main ]
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
-      # Strona + kopia aplikacji jako /demo z danymi tylko w pamięci
-      - name: Assemble site
-        run: |
-          cp -r site _site
-          cp -r app _site/demo
-          sed -i 's/const DEMO = false;/const DEMO = true;/' _site/demo/index.html
-          grep -q 'const DEMO = true;' _site/demo/index.html
+      - run: .github/scripts/assemble-site.sh
 
-      - uses: actions/upload-pages-artifact@v3
+      # Korzeń gałęzi gh-pages; podglądy PR w pr-preview/ zostają
+      - uses: JamesIves/github-pages-deploy-action@v4
         with:
-          path: _site
-
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          folder: _site
+          branch: gh-pages
+          clean-exclude: pr-preview/
+          force: false
