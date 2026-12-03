@@ -11,7 +11,7 @@ Właściciel chce **dopasować kategorie do siebie**; aplikacji mogą używać t
 - Aktualizacja z v0.1.5/v0.1.6 zachowuje całą historię i 5 domyślnych kategorii.
 
 ## Poza zakresem
-Edycja nazwy/ikony/koloru istniejącej kategorii, zmiana kolejności, przywracanie zarchiwizowanych, import.
+Edycja nazwy/ikony/koloru istniejącej kategorii, zmiana kolejności, osobny widok przywracania zarchiwizowanych, import.
 
 ## Anty-cele
 - Utrata lub ciche przepięcie historii (dziś `CATEGORIES.find(...) || CATEGORIES[0]` w `renderHistory()` podstawia „Dziecko”).
@@ -40,7 +40,8 @@ Edycja nazwy/ikony/koloru istniejącej kategorii, zmiana kolejności, przywracan
 **UI.** Przycisk ⚙️ w nagłówku otwiera panel „Kategorie” (bottom sheet, ten sam wzorzec co formularz „Dodaj ręcznie”):
 - lista kategorii aktywnych: ikona, nazwa, 🗑️;
 - formularz: nazwa (wymagana), ikona (pole tekstowe, emoji z klawiatury telefonu), paleta 10 kolorów, „Dodaj kategorię”.
-- 🗑️ → `confirm()`. Przy kategorii z aktywną sesją stopera 🗑️ jest nieaktywne.
+- 🗑️ → `confirm()`. Przy kategorii z aktywną sesją stopera albo przy ostatniej aktywnej 🗑️ jest przygaszone, a dotknięcie pokazuje powód.
+- Nazwa aktywnej kategorii (bez względu na wielkość liter i spacje) → komunikat, nic się nie dodaje. Nazwa zarchiwizowanej → ta kategoria wraca (to samo `id`, ikona, kolor i historia), zamiast powstawać druga o tej samej nazwie.
 
 **Siatka licznika.** Przy nieparzystej liczbie aktywnych kategorii ostatni kafelek ma `span-2`.
 

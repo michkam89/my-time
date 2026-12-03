@@ -7,8 +7,9 @@ import { readFileSync } from 'node:fs';
 const html = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
 const core = html.match(/\/\/ <categories-core>([\s\S]*?)\/\/ <\/categories-core>/);
 if (!core) throw new Error('Brak bloku // <categories-core> … // </categories-core> w app/index.html');
-const { DEFAULT_CATEGORIES, escapeHtml, loadCategories, activeCategories, catById, newCategoryId, canDelete, deleteCategory, statsCategories } = new Function(
-  core[1] + `; return { DEFAULT_CATEGORIES, escapeHtml, loadCategories, activeCategories, catById, newCategoryId, canDelete, deleteCategory, statsCategories };`
+const { DEFAULT_CATEGORIES, escapeHtml, loadCategories, activeCategories, catById, newCategoryId, canDelete, deleteCategory, statsCategories, addCategory } = new Function(
+  core[1] + `; return { DEFAULT_CATEGORIES, escapeHtml, loadCategories, activeCategories, catById, newCategoryId, canDelete, deleteCategory, statsCategories,
+    addCategory: typeof addCategory !== 'undefined' ? addCategory : undefined };`
 )();
 
 const DEF_IDS = ['dziecko', 'budowa', 'dom', 'praca', 'inne'];
@@ -66,4 +67,21 @@ test('statsCategories: aktywne + zarchiwizowane/nieznane z czasem', () => {
 });
 test('escapeHtml', () => {
   assert.equal(escapeHtml('<b a="1">&\''), '&lt;b a=&quot;1&quot;&gt;&amp;&#39;');
+});
+test('addCategory: nowa na końcu z nowym id', () => {
+  const cats = defs();
+  const next = addCategory(cats, 'Sport', '🏃', '#EF4444', 5);
+  assert.equal(next.length, 6);
+  assert.deepEqual(next[5], { id: 'c-5', name: 'Sport', icon: '🏃', color: '#EF4444' });
+  assert.equal(cats.length, 5);
+});
+test('addCategory: nazwa aktywnej (bez względu na wielkość liter i spacje) → null', () => {
+  assert.equal(addCategory(defs(), '  praca ', '💼', '#000', 5), null);
+});
+test('addCategory: nazwa zarchiwizowanej → przywraca ją (to samo id, ikona, kolor)', () => {
+  const cats = deleteCategory(defs(), [{ category: 'praca' }], 'praca');
+  const next = addCategory(cats, 'Praca', '💼', '#000', 5);
+  assert.equal(next.length, 5);
+  assert.deepEqual(next.find(c => c.id === 'praca'), { id: 'praca', name: 'Praca', icon: '💻', color: '#4F46E5' });
+  assert.equal(cats.find(c => c.id === 'praca').archived, true);
 });

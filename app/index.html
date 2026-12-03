@@ -616,7 +616,7 @@
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .cat-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
     .cat-row .cat-row-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .cat-row .mini-btn:disabled { opacity: 0.35; cursor: default; }
+    .cat-row .mini-btn.blocked { opacity: 0.35; }
     .cat-list { max-height: 32vh; overflow-y: auto; margin-bottom: 14px; }
     .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
     .swatch { width: 26px; height: 26px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
@@ -836,6 +836,15 @@
       return entries.some(e => e.category === id)
         ? cats.map(c => c.id === id ? { ...c, archived: true } : c)
         : cats.filter(c => c.id !== id);
+    }
+
+    // Nowa kategoria na końcu; nazwa aktywnej → null; nazwa zarchiwizowanej → ta kategoria wraca (z historią)
+    function addCategory(cats, name, icon, color, now) {
+      const key = name.trim().toLowerCase();
+      const same = cats.find(c => c.name.trim().toLowerCase() === key);
+      if (same && !same.archived) return null;
+      if (same) return cats.map(c => c === same ? { id: c.id, name: c.name, icon: c.icon, color: c.color } : c);
+      return cats.concat({ id: newCategoryId(cats, now), name: name.trim(), icon, color });
     }
 
     // Aktywne + pozostałe kategorie z podanych id (zarchiwizowane w kolejności listy, nieznane na końcu)
@@ -1426,7 +1435,9 @@
         <div class="cat-row">
           <div class="cat-icon" style="--cat-color:${c.color}">${escapeHtml(c.icon)}</div>
           <div class="cat-row-name">${escapeHtml(c.name)}</div>
-          <button class="mini-btn" onclick="removeCategory('${c.id}')" ${canDelete(categories, c.id, activeSession) ? '' : 'disabled'}>🗑️</button>
+          ${canDelete(categories, c.id, activeSession)
+            ? `<button class="mini-btn" onclick="removeCategory('${c.id}')" title="Usuń">🗑️</button>`
+            : `<button class="mini-btn blocked" onclick="alert('${activeSession && activeSession.category === c.id ? 'Zatrzymaj stoper, aby usunąć tę kategorię.' : 'Musi zostać co najmniej jedna kategoria.'}')">🗑️</button>`}
         </div>`).join('');
       document.getElementById('newCatColors').innerHTML = CATEGORY_COLORS.map(col =>
         `<div class="swatch ${col === newCatColor ? 'selected' : ''}" style="background:${col}" onclick="pickCatColor('${col}')"></div>`).join('');
@@ -1434,12 +1445,14 @@
 
     function pickCatColor(col) { newCatColor = col; renderCategoryList(); }
 
-    function addCategory() {
+    function addCategoryFromForm() {
       const nameEl = document.getElementById('newCatName');
       const iconEl = document.getElementById('newCatIcon');
       const name = nameEl.value.trim();
       if (!name) { nameEl.focus(); return; }
-      categories.push({ id: newCategoryId(categories, Date.now()), name, icon: iconEl.value.trim() || '🏷️', color: newCatColor });
+      const next = addCategory(categories, name, iconEl.value.trim() || '🏷️', newCatColor, Date.now());
+      if (!next) { alert(`Kategoria „${name}” już jest.`); nameEl.focus(); return; }
+      categories = next;
       nameEl.value = '';
       iconEl.value = '';
       saveCategories();
@@ -1497,7 +1510,7 @@
       document.getElementById('categoriesModal').classList.add('open');
     };
     document.getElementById('closeCategoriesBtn').onclick = () => document.getElementById('categoriesModal').classList.remove('open');
-    document.getElementById('addCategoryBtn').onclick = addCategory;
+    document.getElementById('addCategoryBtn').onclick = addCategoryFromForm;
     if (!DEMO) document.getElementById('seedDemoBtn').remove();
     else document.getElementById('seedDemoBtn').onclick = () => {
       entries = generateDemoEntries();
