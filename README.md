@@ -9,15 +9,16 @@ Prosta aplikacja na Androida do mierzenia, na co idzie Twój czas. Jedno dotkni�
 - Pauza, wznowienie i notatka do sesji
 - Statystyki: dzień, tydzień, miesiąc, rok (kalendarzowo lub kroczący), wykres kołowy, rozkład godzinowy i słupkowy, filtr z legendy
 - Historia: edycja i usuwanie po dotknięciu wpisu, ręczne dodawanie
-- Menu ⋯: kategorie, motyw (systemowy/jasny/ciemny), kopia zapasowa JSON (eksport i import), działanie offline
+- Menu ⋯: kategorie, motyw (systemowy/jasny/ciemny), kopia zapasowa JSON (eksport i import)
 - Dane tylko na telefonie (`localStorage`)
+- Działa offline
 
 ## Walkthrough
 
 | 1. Licznik | 2. Stoper | 3. Statystyki |
 |---|---|---|
 | ![](site/img/1-licznik.png) | ![](site/img/2-stoper.png) | ![](site/img/3-statystyki.png) |
-| Dotknij kategorię, żeby zacząć; pod spodem „Dzisiaj”. | Dotknij kategorię, żeby zacząć. Dotknięcie innej zapisuje bieżącą sesję. | Dzień / Tydzień / Miesiąc / Rok, ‹ › okresy, filtr z legendy. |
+| Dotknij kategorię, żeby zacząć; obok widać „Dzisiaj: …”. | Dotknij kategorię, żeby zacząć. Dotknięcie innej zapisuje bieżącą sesję. | Dzień / Tydzień / Miesiąc / Rok, ‹ › okresy, filtr z legendy. |
 
 | 4. Historia | 5. Ręczny wpis | 6. Tryb ciemny |
 |---|---|---|

@@ -902,7 +902,7 @@
         <div class="swatches" id="newCatColors"></div>
       </div>
       <button class="btn btn-primary" style="width:100%;margin-top:6px;" id="addCategoryBtn">Dodaj kategorię</button>
-      <button class="btn" style="width:100%;margin-top:6px;display:none;" id="cancelCategoryEditBtn">Anuluj</button>
+      <button class="btn btn-secondary" style="width:100%;margin-top:6px;display:none;" id="cancelCategoryEditBtn">Anuluj</button>
     </div>
   </div>
 
@@ -1595,7 +1595,9 @@
 
       const periodNav = document.getElementById('periodNav');
       periodNav.hidden = statsMode === 'rolling';
-      document.getElementById('periodLabel').textContent = periodLabel(statsRange, win.start, now);
+      const periodEl = document.getElementById('periodLabel');
+      const periodText = periodLabel(statsRange, win.start, now);
+      if (periodEl.textContent !== periodText) periodEl.textContent = periodText;
       document.getElementById('periodNext').disabled = statsOffset === 0;
 
       // Kafelki (z filtrem kategorii)
@@ -1626,7 +1628,7 @@
       }
       if (filterCat) {
         circles += `<text x="${cx}" y="${cy + 2}" text-anchor="middle" fill="var(--on-surface)" font-size="14" font-weight="800">${fmtTotal(catTotals[statsFilter] || 0)}</text>`;
-        circles += `<text x="${cx}" y="${cy + 17}" text-anchor="middle" fill="var(--on-surface-muted)" font-size="9">${escapeHtml(filterCat.name.length > 14 ? filterCat.name.slice(0, 13) + '…' : filterCat.name)}</text>`;
+        circles += `<text x="${cx}" y="${cy + 17}" text-anchor="middle" fill="var(--on-surface-muted)" font-size="9">${escapeHtml(((n) => n.length > 14 ? n.slice(0, 13).join('') + '…' : filterCat.name)([...filterCat.name]))}</text>`;
       } else {
         circles += `<text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="var(--on-surface)" font-size="14" font-weight="800">${fmtTotal(totalSec)}</text>`;
       }
@@ -1941,7 +1943,9 @@
     }
 
     async function importBackup(file) {
-      const parsed = parseBackup(await file.text());
+      let text;
+      try { text = await file.text(); } catch { alert('Nie udało się odczytać pliku.'); return; }
+      const parsed = parseBackup(text);
       if (parsed.error) { alert(parsed.error); return; }
       const merged = mergeBackup({ entries, categories, activeSession }, parsed);
       const summary = importSummary(merged.addedEntries, merged.addedCategories);

@@ -11,7 +11,7 @@ permissions:
 
 # Kolejne buildy po sobie, żeby dwa nie dostały tego samego numeru wersji
 concurrency:
-  group: build-apk
+  group: build-apk-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
