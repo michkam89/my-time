@@ -433,7 +433,7 @@
     .tile.wide { grid-column: 1 / -1; }
     .tile-label { font-size: 11.5px; color: var(--on-surface-muted); }
     .tile-value { font-size: 18px; font-weight: 800; margin-top: 2px; }
-    .tile.wide .tile-value { font-size: 14px; color: var(--on-surface-muted); }
+    .tile.wide .tile-value, .tile.cmp .tile-value { font-size: 14px; color: var(--on-surface-muted); }
     .trend { display: block; font-size: 11px; font-weight: 600; color: var(--on-surface-muted); text-align: right; }
     .seg-btn {
       border: none;
@@ -465,42 +465,53 @@
     .donut-wrap {
       display: flex;
       align-items: center;
-      gap: 16px;
+      gap: 8px;
     }
     .donut-legend {
       flex: 1;
+      min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 4px;
     }
     .legend-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      width: 100%;
+      min-height: 48px;
+      padding: 5px 6px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      font: inherit;
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
       font-size: 12.5px;
     }
+    .legend-row:focus-visible { outline-offset: -2px; }
+    .legend-row[aria-pressed="true"] {
+      background: color-mix(in srgb, var(--c) 16%, var(--surface));
+      box-shadow: inset 0 0 0 1.5px var(--c);
+      font-weight: 700;
+    }
+    .legend-row > span:last-child { text-align: right; }
     .legend-row strong { white-space: nowrap; }
     .legend-left {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      min-width: 0;
     }
-    .legend-left > span { max-width: 7em; overflow-wrap: break-word; }
+    .legend-left > span { max-width: 5.5em; overflow-wrap: break-word; }
     .dot {
       width: 10px;
       height: 10px;
       border-radius: 50%;
       flex-shrink: 0;
     }
-    .filter-pills {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 10px;
-      scrollbar-width: none;
-    }
-    .filter-pills::-webkit-scrollbar { display: none; }
     .pill {
       border: 1px solid var(--border);
       background: var(--surface-variant);
@@ -511,11 +522,6 @@
       font-weight: 600;
       white-space: nowrap;
       cursor: pointer;
-    }
-    .pill.active {
-      background: var(--primary);
-      color: var(--on-primary);
-      border-color: var(--primary);
     }
     .bar-chart.dense, .bar-labels.dense { gap: 3px; }
     .bar-chart {
@@ -794,7 +800,6 @@
 
       <div class="card">
         <div class="card-title" id="distTitle">Rozkład w czasie</div>
-        <div class="filter-pills" id="filterPills"></div>
         <div class="bar-chart" id="barChart"></div>
         <div class="bar-labels" id="barLabels"></div>
         <div class="bar-detail" id="barDetail">Dotknij słupek na wykresie, aby zobaczyć szczegóły.</div>
@@ -1544,11 +1549,12 @@
       // Kafelki (z filtrem kategorii)
       const cur = pick(catTotals), before = pick(prevTotals);
       const filterCat = statsFilter === 'all' ? null : catById(categories, statsFilter);
-      const tiles = [`<div class="tile"><div class="tile-label">Łącznie${filterCat ? ` · ${escapeHtml(filterCat.icon)} ${escapeHtml(filterCat.name)}` : ''}</div><div class="tile-value">${fmtDuration(cur)}</div></div>`];
+      const suffix = filterCat ? ` · ${escapeHtml(filterCat.icon)}` : '';
+      const tiles = [];
       if (statsRange !== 'today') {
-        tiles.push(`<div class="tile"><div class="tile-label">Średnio dziennie</div><div class="tile-value">${fmtDuration(cur / daysStarted(win.start, now))}</div></div>`);
+        tiles.push(`<div class="tile"><div class="tile-label">Średnio dziennie${suffix}</div><div class="tile-value">${fmtDuration(cur / daysStarted(win.start, now))}</div></div>`);
       }
-      tiles.push(`<div class="tile wide"><div class="tile-label">vs ${PREV_LABELS[statsRange][modeIdx]}</div><div class="tile-value">${fmtDelta(cur, before)}</div></div>`);
+      tiles.push(`<div class="tile ${statsRange === 'today' ? 'wide' : 'cmp'}"><div class="tile-label">vs ${PREV_LABELS[statsRange][modeIdx]}${suffix}</div><div class="tile-value">${fmtDelta(cur, before)}</div></div>`);
       document.getElementById('statTiles').innerHTML = tiles.join('');
 
       // Donut SVG (wszystkie kategorie)
@@ -1561,12 +1567,17 @@
           const val = catTotals[cat.id];
           if (!val) return;
           const len = (val / totalSec) * circ;
-          circles += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${cat.color}" stroke-width="16"
+          circles += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${cat.color}" stroke-width="16"${statsFilter !== 'all' && cat.id !== statsFilter ? ' stroke-opacity="0.25"' : ''}
             stroke-dasharray="${len} ${circ - len}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})" />`;
           offset += len;
         });
       }
-      circles += `<text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="var(--on-surface)" font-size="14" font-weight="800">${fmtTotal(totalSec)}</text>`;
+      if (filterCat) {
+        circles += `<text x="${cx}" y="${cy + 2}" text-anchor="middle" fill="var(--on-surface)" font-size="14" font-weight="800">${fmtTotal(catTotals[statsFilter] || 0)}</text>`;
+        circles += `<text x="${cx}" y="${cy + 17}" text-anchor="middle" fill="var(--on-surface-muted)" font-size="9">${escapeHtml(filterCat.name.length > 14 ? filterCat.name.slice(0, 13) + '…' : filterCat.name)}</text>`;
+      } else {
+        circles += `<text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="var(--on-surface)" font-size="14" font-weight="800">${fmtTotal(totalSec)}</text>`;
+      }
       svg.innerHTML = circles;
 
       document.getElementById('donutLegend').innerHTML = cats.map(cat => {
@@ -1575,21 +1586,15 @@
         const diff = sec - (prevTotals[cat.id] || 0);
         const trend = Math.abs(diff) < 60 ? '' : `${diff > 0 ? '▲' : '▼'} ${fmtDuration(Math.abs(diff))}`;
         return `
-          <div class="legend-row">
-            <div class="legend-left"><span class="dot" style="background:${cat.color}"></span><span>${escapeHtml(cat.name)}</span></div>
-            <div><strong>${fmtDuration(sec)} (${pct}%)</strong><span class="trend">${trend}</span></div>
-          </div>
+          <button class="legend-row" style="--c:${cat.color}" aria-pressed="${statsFilter === cat.id}" onclick="toggleStatsFilter('${cat.id}')">
+            <span class="legend-left"><span class="dot" style="background:${cat.color}"></span><span>${escapeHtml(cat.name)}</span></span>
+            <span><strong>${fmtDuration(sec)} (${pct}%)</strong><span class="trend">${trend}</span></span>
+          </button>
         `;
       }).join('');
 
-      // Filter pills
-      const pillsHtml = [`<button class="pill ${statsFilter === 'all' ? 'active' : ''}" onclick="setStatsFilter('all')">Wszystkie</button>`]
-        .concat(cats.map(c => `<button class="pill ${statsFilter === c.id ? 'active' : ''}" onclick="setStatsFilter('${c.id}')">${escapeHtml(c.icon)} ${escapeHtml(c.name)}</button>`))
-        .join('');
-      document.getElementById('filterPills').innerHTML = pillsHtml;
-
       // Słupki (z filtrem kategorii)
-      document.getElementById('distTitle').textContent = `Rozkład: ${MODE_LABELS[statsRange][modeIdx].toLowerCase()}`;
+      document.getElementById('distTitle').innerHTML = `Rozkład${filterCat ? ` · ${escapeHtml(filterCat.icon)} ${escapeHtml(filterCat.name)}` : ''}`;
       const buckets = win.buckets.map(b => ({ label: b.label, perCat: sumByCat(filtered, b.start, b.end, now) }));
       const dense = buckets.length > 8;
       document.getElementById('barChart').classList.toggle('dense', dense);
@@ -1625,7 +1630,7 @@
       }
     }
 
-    function setStatsFilter(f) { statsFilter = f; renderStats(); }
+    function toggleStatsFilter(id) { statsFilter = statsFilter === id ? 'all' : id; renderStats(); }
     function selectBar(i) { selectedBarIdx = i; renderStats(); }
 
     function renderHistory() {
