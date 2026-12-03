@@ -1000,6 +1000,20 @@
       const pct = prev > 0 ? ` (${diff > 0 ? '+' : '−'}${Math.round(Math.abs(diff) / prev * 100)}%)` : '';
       return `${diff > 0 ? '▲ +' : '▼ −'}${fmtDuration(Math.abs(diff))}${pct}`;
     }
+
+    // Suma w środku wykresu kołowego: od 100 h same godziny, żeby zmieściła się w pierścieniu
+    function fmtTotal(sec) {
+      return sec >= 360000 ? `${Math.round(sec / 3600)} h` : fmtDuration(sec);
+    }
+
+    // Nagłówek dnia w historii; dateStr = 'YYYY-MM-DD' (czas lokalny)
+    function dayHeading(dateStr, now) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const date = new Date(y, m - 1, d), today = startOfDay(now);
+      if (+date === +today) return 'Dzisiaj';
+      if (+date === +addDays(today, -1)) return 'Wczoraj';
+      return date.toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', year: y === now.getFullYear() ? undefined : 'numeric' });
+    }
     // </stats-core>
 
     // Wersja demo (GH Pages): dane tylko w pamięci, znikają po odświeżeniu
@@ -1274,7 +1288,7 @@
           offset += len;
         });
       }
-      circles += `<text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="var(--on-surface)" font-size="14" font-weight="800">${fmtDuration(totalSec)}</text>`;
+      circles += `<text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="var(--on-surface)" font-size="14" font-weight="800">${fmtTotal(totalSec)}</text>`;
       svg.innerHTML = circles;
 
       document.getElementById('donutLegend').innerHTML = cats.map(cat => {
@@ -1349,7 +1363,7 @@
         grouped[e.date].push(e);
       });
 
-      const today = localDateStr();
+      const now = new Date();
       container.innerHTML = Object.keys(grouped).sort().reverse().map(date => {
         const dayEntries = grouped[date];
         const dayTotal = dayEntries.reduce((s, e) => s + e.durationSec, 0);
@@ -1373,7 +1387,7 @@
             </div>
           `;
         }).join('');
-        return `<div class="history-day">${date === today ? 'Dzisiaj' : date} • Suma: ${fmtDuration(dayTotal)}</div>${itemsHtml}`;
+        return `<div class="history-day">${dayHeading(date, now)} • Suma: ${fmtDuration(dayTotal)}</div>${itemsHtml}`;
       }).join('');
     }
 

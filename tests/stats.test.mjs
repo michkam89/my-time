@@ -7,11 +7,10 @@ import { readFileSync } from 'node:fs';
 const html = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
 const core = html.match(/\/\/ <stats-core>([\s\S]*?)\/\/ <\/stats-core>/);
 if (!core) throw new Error('Brak bloku // <stats-core> … // </stats-core> w app/index.html');
-const { addMonths, statsWindow, prevWindow, sumByCat, daysStarted, fmtDelta } = new Function(
-  core[1] + `; return { addMonths, statsWindow, prevWindow,
-    sumByCat: typeof sumByCat !== 'undefined' ? sumByCat : undefined,
-    daysStarted: typeof daysStarted !== 'undefined' ? daysStarted : undefined,
-    fmtDelta: typeof fmtDelta !== 'undefined' ? fmtDelta : undefined };`
+const { addMonths, statsWindow, prevWindow, sumByCat, daysStarted, fmtDelta, fmtTotal, dayHeading } = new Function(
+  core[1] + `; return { addMonths, statsWindow, prevWindow, sumByCat, daysStarted, fmtDelta,
+    fmtTotal: typeof fmtTotal !== 'undefined' ? fmtTotal : undefined,
+    dayHeading: typeof dayHeading !== 'undefined' ? dayHeading : undefined };`
 )();
 
 const d = s => new Date(s);
@@ -113,4 +112,18 @@ test('fmtDelta', () => {
   assert.equal(fmtDelta(19800, 21600), '▼ −30m (−8%)');
   assert.equal(fmtDelta(3600, 0), '▲ +1h 0m');
   assert.equal(fmtDelta(600, 600), 'bez zmian');
+});
+test('fmtTotal: od 100 h same godziny', () => {
+  assert.equal(fmtTotal(0), '0m');
+  assert.equal(fmtTotal(99 * 3600 + 59 * 60), '99h 59m');
+  assert.equal(fmtTotal(100 * 3600), '100 h');
+  assert.equal(fmtTotal(2019 * 3600 + 51 * 60), '2020 h');
+});
+test('dayHeading', () => {
+  const now = d('2026-12-03T00:30');
+  assert.equal(dayHeading('2026-12-03', now), 'Dzisiaj');
+  assert.equal(dayHeading('2026-12-02', now), 'Wczoraj');
+  assert.equal(dayHeading('2026-12-01', now), 'wtorek, 1 grudnia');
+  assert.equal(dayHeading('2025-12-02', now), 'wtorek, 2 grudnia 2025');
+  assert.equal(dayHeading('2026-03-29', d('2026-03-30T08:00')), 'Wczoraj'); // zmiana czasu
 });
