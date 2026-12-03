@@ -4,10 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
-    paths-ignore:
-      - '**.md'
-      - 'site/**'
-      - '.github/workflows/pages.yml'
+    paths: [ 'app/**' ]   # tylko zmiany w aplikacji wydają nowe APK
 
 permissions:
   contents: write

@@ -1,0 +1,27 @@
+name: PR preview
+
+on:
+  pull_request:
+    types: [ opened, reopened, synchronize, closed ]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: preview-${{ github.event.number }}
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - if: github.event.action != 'closed'
+        run: .github/scripts/assemble-site.sh
+
+      # Publikuje do pr-preview/pr-<n>/, komentuje link w PR, po zamknięciu usuwa
+      - uses: rossjrw/pr-preview-action@v1
+        with:
+          source-dir: _site
