@@ -136,7 +136,10 @@
       border-radius: 999px;
       background: var(--surface-variant);
       color: var(--on-surface);
+      min-width: 0;
+      margin-right: 8px;
     }
+    #activeCatLabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .pulse-dot {
       width: 8px;
       height: 8px;
@@ -216,7 +219,7 @@
     }
     .cat-grid {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 11px;
     }
     .cat-card {
@@ -264,6 +267,7 @@
     .cat-name {
       font-size: 15px;
       font-weight: 700;
+      overflow-wrap: break-word;
     }
     .cat-time {
       font-size: 13px;
@@ -404,10 +408,12 @@
       align-items: center;
       gap: 8px;
     }
+    .legend-left > span { max-width: 7em; overflow-wrap: break-word; }
     .dot {
       width: 10px;
       height: 10px;
       border-radius: 50%;
+      flex-shrink: 0;
     }
     .filter-pills {
       display: flex;
@@ -515,6 +521,7 @@
     .entry-title {
       font-size: 14px;
       font-weight: 700;
+      overflow-wrap: break-word;
     }
     .entry-note {
       font-size: 12px;
@@ -614,6 +621,13 @@
       font-size: 14px;
     }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .cat-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .cat-row .cat-row-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cat-row .mini-btn.blocked { opacity: 0.35; }
+    .cat-list { max-height: 32vh; overflow-y: auto; margin-bottom: 14px; }
+    .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+    .swatch { width: 26px; height: 26px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; }
+    .swatch.selected { border-color: var(--on-surface); }
   </style>
 </head>
 <body>
@@ -624,6 +638,7 @@
     </div>
     <div class="header-actions">
       <button class="icon-btn" id="installBtn" title="Zainstaluj na ekranie głównym" style="display:none;">📲</button>
+      <button class="icon-btn" id="categoriesBtn" title="Kategorie">⚙️</button>
       <button class="icon-btn" id="exportBtn" title="Eksportuj kopię JSON">💾</button>
       <button class="icon-btn" id="themeBtn" title="Zmień motyw">🌓</button>
     </div>
@@ -711,6 +726,31 @@
   </nav>
 
   <!-- Manual / Edit Modal -->
+  <div class="modal-backdrop" id="categoriesModal">
+    <div class="modal-sheet">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3>Kategorie</h3>
+        <button class="mini-btn" id="closeCategoriesBtn">✕</button>
+      </div>
+      <div class="cat-list" id="categoryList"></div>
+      <div class="row-2" style="grid-template-columns: 1fr 72px;">
+        <div class="form-group">
+          <label class="form-label">Nazwa</label>
+          <input type="text" class="form-control" id="newCatName" maxlength="24" placeholder="Np. Sport" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Ikona</label>
+          <input type="text" class="form-control" id="newCatIcon" maxlength="16" placeholder="🙂" style="text-align:center;" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Kolor</label>
+        <div class="swatches" id="newCatColors"></div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;margin-top:6px;" id="addCategoryBtn">Dodaj kategorię</button>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="entryModal">
     <div class="modal-sheet">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
@@ -751,17 +791,88 @@
   </div>
 
   <script>
-    const CATEGORIES = [
+    // <categories-core>
+    // Czyste funkcje kategorii (bez DOM); testy: tests/categories.test.mjs
+    const DEFAULT_CATEGORIES = [
       { id: 'dziecko', name: 'Dziecko', icon: '🧸', color: '#EC4899' },
       { id: 'budowa', name: 'Budowa', icon: '🏗️', color: '#F59E0B' },
       { id: 'dom', name: 'Domowe sprawy', icon: '🏠', color: '#10B981' },
       { id: 'praca', name: 'Praca', icon: '💻', color: '#4F46E5' },
-      { id: 'inne', name: 'Inne', icon: '✨', color: '#8B5CF6', span2: true }
+      { id: 'inne', name: 'Inne', icon: '✨', color: '#8B5CF6' }
     ];
+    const UNKNOWN_CATEGORY = { id: '', name: 'Nieznana', icon: '❓', color: '#9CA3AF' };
+    const CATEGORY_COLORS = ['#EC4899', '#F59E0B', '#10B981', '#4F46E5', '#8B5CF6', '#EF4444', '#06B6D4', '#84CC16', '#F97316', '#64748B'];
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+    }
+
+    function activeCategories(cats) {
+      return cats.filter(c => !c.archived);
+    }
+
+    // Zapisana lista; nieczytelna/pusta → domyślne; bez aktywnej → domyślne + zapisane spoza domyślnych
+    function loadCategories(raw) {
+      let list;
+      try { list = JSON.parse(raw); } catch { list = null; }
+      list = Array.isArray(list) ? list.filter(c => c && typeof c.id === 'string') : [];
+      const defs = DEFAULT_CATEGORIES.map(c => ({ ...c }));
+      if (activeCategories(list).length) return list;
+      return defs.concat(list.filter(c => !defs.some(d => d.id === c.id)));
+    }
+
+    function catById(cats, id) {
+      return cats.find(c => c.id === id) || { ...UNKNOWN_CATEGORY, id };
+    }
+
+    function newCategoryId(cats, now) {
+      const base = 'c-' + now.toString(36);
+      let id = base;
+      for (let n = 2; cats.some(c => c.id === id); n++) id = `${base}-${n}`;
+      return id;
+    }
+
+    function canDelete(cats, id, activeSession) {
+      if (activeSession && activeSession.category === id) return false;
+      const active = activeCategories(cats);
+      return !(active.length === 1 && active[0].id === id);
+    }
+
+    // Kategoria z wpisami → archived (zostaje w historii i statystykach); bez wpisów → usunięta
+    function deleteCategory(cats, entries, id) {
+      return entries.some(e => e.category === id)
+        ? cats.map(c => c.id === id ? { ...c, archived: true } : c)
+        : cats.filter(c => c.id !== id);
+    }
+
+    // Nowa kategoria na końcu; nazwa aktywnej → null; nazwa zarchiwizowanej → ta kategoria wraca (z historią)
+    function addCategory(cats, name, icon, color, now) {
+      const key = name.trim().toLowerCase();
+      const same = cats.find(c => c.name.trim().toLowerCase() === key);
+      if (same && !same.archived) return null;
+      if (same) return cats.map(c => c === same ? { id: c.id, name: c.name, icon: c.icon, color: c.color } : c);
+      return cats.concat({ id: newCategoryId(cats, now), name: name.trim(), icon, color });
+    }
+
+    // Kolory palety niezajęte przez żadną kategorię (zarchiwizowane też są w statystykach); brak wolnych → cała paleta
+    function freeColors(cats) {
+      const free = CATEGORY_COLORS.filter(col => !cats.some(c => c.color === col));
+      return free.length ? free : CATEGORY_COLORS;
+    }
+
+    // Aktywne + pozostałe kategorie z podanych id (zarchiwizowane w kolejności listy, nieznane na końcu)
+    function statsCategories(cats, ids) {
+      const want = new Set(ids);
+      const known = cats.filter(c => !c.archived || want.has(c.id));
+      const unknown = [...want].filter(id => !cats.some(c => c.id === id)).map(id => catById(cats, id));
+      return known.concat(unknown);
+    }
+    // </categories-core>
 
     const STORAGE_KEY = 'moj_czas_entries_v1';
     const ACTIVE_KEY = 'moj_czas_active_v1';
     const THEME_KEY = 'moj_czas_theme_v1';
+    const CATEGORIES_KEY = 'moj_czas_categories_v1';
 
     // <stats-core>
     // Czyste funkcje statystyk (bez DOM); testy: tests/stats.test.mjs
@@ -899,6 +1010,7 @@
 
     let entries = JSON.parse(store.getItem(STORAGE_KEY) || 'null');
     let activeSession = JSON.parse(store.getItem(ACTIVE_KEY) || 'null');
+    let categories = loadCategories(store.getItem(CATEGORIES_KEY));
     let statsRange = 'today';
     let statsMode = 'calendar';
     let statsFilter = 'all';
@@ -957,6 +1069,11 @@
     }
 
     if (!entries) entries = DEMO ? generateDemoEntries() : [];
+
+    function saveCategories() {
+      store.setItem(CATEGORIES_KEY, JSON.stringify(categories));
+    }
+    if (store.getItem(CATEGORIES_KEY) === null) saveCategories();
 
     function saveAll() {
       store.setItem(STORAGE_KEY, JSON.stringify(entries));
@@ -1052,7 +1169,7 @@
         return;
       }
 
-      const cat = CATEGORIES.find(c => c.id === activeSession.category);
+      const cat = catById(categories, activeSession.category);
       card.style.setProperty('--active-color', cat.color);
       card.classList.toggle('running', !activeSession.paused);
       label.textContent = `${cat.icon} ${cat.name}${activeSession.paused ? ' (Wstrzymano)' : ''}`;
@@ -1066,29 +1183,30 @@
       const today = localDateStr();
       const todayEntries = entries.filter(e => e.date === today);
       const totals = {};
-      CATEGORIES.forEach(c => totals[c.id] = 0);
+      const cats = activeCategories(categories);
+      cats.forEach(c => totals[c.id] = 0);
       todayEntries.forEach(e => { totals[e.category] = (totals[e.category] || 0) + e.durationSec; });
       if (activeSession && localDateStr(new Date(activeSession.startedAt)) === today) {
-        totals[activeSession.category] += getActiveElapsedSec();
+        totals[activeSession.category] = (totals[activeSession.category] || 0) + getActiveElapsedSec();
       }
       const sumAll = Object.values(totals).reduce((a, b) => a + b, 0);
       document.getElementById('todayTotalBadge').textContent = `Dzisiaj: ${fmtDuration(sumAll)}`;
 
       const grid = document.getElementById('categoryGrid');
-      grid.innerHTML = CATEGORIES.map(cat => {
+      grid.innerHTML = cats.map((cat, i) => {
         const sec = totals[cat.id] || 0;
         const pct = sumAll > 0 ? Math.round((sec / sumAll) * 100) : 0;
         const isSel = activeSession && activeSession.category === cat.id;
         return `
-          <div class="cat-card ${cat.span2 ? 'span-2' : ''} ${isSel ? 'selected' : ''}"
+          <div class="cat-card ${i === cats.length - 1 && cats.length % 2 ? 'span-2' : ''} ${isSel ? 'selected' : ''}"
                style="--cat-color:${cat.color}"
                onclick="startCategory('${cat.id}')">
             <div class="cat-top">
-              <div class="cat-icon">${cat.icon}</div>
+              <div class="cat-icon">${escapeHtml(cat.icon)}</div>
               <span class="cat-badge">${activeSession && activeSession.paused ? 'PAUZA' : 'AKTYWNE'}</span>
             </div>
             <div>
-              <div class="cat-name">${cat.name}</div>
+              <div class="cat-name">${escapeHtml(cat.name)}</div>
               <div class="cat-time">${fmtDuration(sec)} (${pct}%)</div>
             </div>
             <div class="progress-track">
@@ -1123,6 +1241,8 @@
       const totalSec = sumOf(catTotals);
       const filtered = statsFilter === 'all' ? entries : entries.filter(e => e.category === statsFilter);
       const pick = o => statsFilter === 'all' ? sumOf(o) : (o[statsFilter] || 0);
+      const withTime = o => Object.keys(o).filter(id => o[id] > 0);
+      const cats = statsCategories(categories, [...withTime(catTotals), ...withTime(prevTotals), ...(statsFilter === 'all' ? [] : [statsFilter])]);
 
       document.querySelectorAll('.mode-btn').forEach((b, i) => {
         b.textContent = MODE_LABELS[statsRange][i];
@@ -1131,8 +1251,8 @@
 
       // Kafelki (z filtrem kategorii)
       const cur = pick(catTotals), before = pick(prevTotals);
-      const filterCat = CATEGORIES.find(c => c.id === statsFilter);
-      const tiles = [`<div class="tile"><div class="tile-label">Łącznie${filterCat ? ` · ${filterCat.icon} ${filterCat.name}` : ''}</div><div class="tile-value">${fmtDuration(cur)}</div></div>`];
+      const filterCat = statsFilter === 'all' ? null : catById(categories, statsFilter);
+      const tiles = [`<div class="tile"><div class="tile-label">Łącznie${filterCat ? ` · ${escapeHtml(filterCat.icon)} ${escapeHtml(filterCat.name)}` : ''}</div><div class="tile-value">${fmtDuration(cur)}</div></div>`];
       if (statsRange !== 'today') {
         tiles.push(`<div class="tile"><div class="tile-label">Średnio dziennie</div><div class="tile-value">${fmtDuration(cur / daysStarted(win.start, now))}</div></div>`);
       }
@@ -1145,7 +1265,7 @@
       let offset = 0;
       let circles = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--surface-variant)" stroke-width="16" />`;
       if (totalSec > 0) {
-        CATEGORIES.forEach(cat => {
+        cats.forEach(cat => {
           const val = catTotals[cat.id];
           if (!val) return;
           const len = (val / totalSec) * circ;
@@ -1157,14 +1277,14 @@
       circles += `<text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="var(--on-surface)" font-size="14" font-weight="800">${fmtDuration(totalSec)}</text>`;
       svg.innerHTML = circles;
 
-      document.getElementById('donutLegend').innerHTML = CATEGORIES.map(cat => {
+      document.getElementById('donutLegend').innerHTML = cats.map(cat => {
         const sec = catTotals[cat.id] || 0;
         const pct = totalSec > 0 ? Math.round((sec / totalSec) * 100) : 0;
         const diff = sec - (prevTotals[cat.id] || 0);
         const trend = Math.abs(diff) < 60 ? '' : `${diff > 0 ? '▲' : '▼'} ${fmtDuration(Math.abs(diff))}`;
         return `
           <div class="legend-row">
-            <div class="legend-left"><span class="dot" style="background:${cat.color}"></span><span>${cat.name}</span></div>
+            <div class="legend-left"><span class="dot" style="background:${cat.color}"></span><span>${escapeHtml(cat.name)}</span></div>
             <div><strong>${fmtDuration(sec)} (${pct}%)</strong><span class="trend">${trend}</span></div>
           </div>
         `;
@@ -1172,7 +1292,7 @@
 
       // Filter pills
       const pillsHtml = [`<button class="pill ${statsFilter === 'all' ? 'active' : ''}" onclick="setStatsFilter('all')">Wszystkie</button>`]
-        .concat(CATEGORIES.map(c => `<button class="pill ${statsFilter === c.id ? 'active' : ''}" onclick="setStatsFilter('${c.id}')">${c.icon} ${c.name}</button>`))
+        .concat(cats.map(c => `<button class="pill ${statsFilter === c.id ? 'active' : ''}" onclick="setStatsFilter('${c.id}')">${escapeHtml(c.icon)} ${escapeHtml(c.name)}</button>`))
         .join('');
       document.getElementById('filterPills').innerHTML = pillsHtml;
 
@@ -1185,7 +1305,7 @@
 
       const maxBucketSec = Math.max(60, ...buckets.map(b => sumOf(b.perCat)));
       document.getElementById('barChart').innerHTML = buckets.map((b, i) => {
-        const segs = CATEGORIES.map(cat => {
+        const segs = cats.map(cat => {
           const s = b.perCat[cat.id] || 0;
           if (!s) return '';
           const hPct = (s / maxBucketSec) * 100;
@@ -1204,9 +1324,9 @@
         const b = buckets[selectedBarIdx];
         const totalB = sumOf(b.perCat);
         const topCatId = Object.keys(b.perCat).sort((a, x) => b.perCat[x] - b.perCat[a])[0];
-        const topCat = CATEGORIES.find(c => c.id === topCatId);
+        const topCat = catById(categories, topCatId);
         document.getElementById('barDetail').innerHTML = totalB > 0
-          ? `<strong>${b.label}</strong>: łącznie <strong>${fmtDuration(totalB)}</strong> (najwięcej: ${topCat.icon} ${topCat.name} – ${fmtDuration(b.perCat[topCatId])})`
+          ? `<strong>${b.label}</strong>: łącznie <strong>${fmtDuration(totalB)}</strong> (najwięcej: ${escapeHtml(topCat.icon)} ${escapeHtml(topCat.name)} – ${fmtDuration(b.perCat[topCatId])})`
           : `<strong>${b.label}</strong>: brak zapisanego czasu.`;
       } else {
         document.getElementById('barDetail').textContent = 'Dotknij słupek na wykresie, aby zobaczyć szczegóły.';
@@ -1234,15 +1354,15 @@
         const dayEntries = grouped[date];
         const dayTotal = dayEntries.reduce((s, e) => s + e.durationSec, 0);
         const itemsHtml = dayEntries.map(e => {
-          const cat = CATEGORIES.find(c => c.id === e.category) || CATEGORIES[0];
+          const cat = catById(categories, e.category);
           const timeStr = new Date(e.startTs).toTimeString().slice(0, 5);
           return `
             <div class="entry-item">
               <div class="entry-left">
-                <div class="cat-icon" style="--cat-color:${cat.color}">${cat.icon}</div>
+                <div class="cat-icon" style="--cat-color:${cat.color}">${escapeHtml(cat.icon)}</div>
                 <div style="min-width:0;">
-                  <div class="entry-title">${cat.name} <span style="font-weight:400;font-size:12px;color:var(--on-surface-muted);">• ${timeStr}</span></div>
-                  <div class="entry-note">${e.note || 'Bez notatki'}</div>
+                  <div class="entry-title">${escapeHtml(cat.name)} <span style="font-weight:400;font-size:12px;color:var(--on-surface-muted);">• ${timeStr}</span></div>
+                  <div class="entry-note">${escapeHtml(e.note || 'Bez notatki')}</div>
                 </div>
               </div>
               <div class="entry-right">
@@ -1264,10 +1384,18 @@
     }
 
     // Modal handling
+    function fillCategorySelect(selectedId) {
+      const opts = activeCategories(categories);
+      if (!opts.some(c => c.id === selectedId)) opts.push(catById(categories, selectedId));
+      const sel = document.getElementById('entryCategory');
+      sel.innerHTML = opts.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`).join('');
+      sel.value = selectedId;
+    }
+
     function openManualModal() {
       document.getElementById('modalTitle').textContent = 'Dodaj wpis ręcznie';
       document.getElementById('editEntryId').value = '';
-      document.getElementById('entryCategory').value = 'dziecko';
+      fillCategorySelect(activeCategories(categories)[0].id);
       document.getElementById('entryDate').value = localDateStr();
       document.getElementById('entryTime').value = '10:00';
       document.getElementById('entryHours').value = 1;
@@ -1281,7 +1409,7 @@
       if (!e) return;
       document.getElementById('modalTitle').textContent = 'Edytuj wpis';
       document.getElementById('editEntryId').value = e.id;
-      document.getElementById('entryCategory').value = e.category;
+      fillCategorySelect(e.category);
       document.getElementById('entryDate').value = e.date;
       document.getElementById('entryTime').value = new Date(e.startTs).toTimeString().slice(0, 5);
       document.getElementById('entryHours').value = Math.floor(e.durationSec / 3600);
@@ -1312,6 +1440,53 @@
       renderAll();
     }
 
+    // Panel „Kategorie”
+    let newCatColor = CATEGORY_COLORS[0];
+
+    function renderCategoryList() {
+      document.getElementById('categoryList').innerHTML = activeCategories(categories).map(c => `
+        <div class="cat-row">
+          <div class="cat-icon" style="--cat-color:${c.color}">${escapeHtml(c.icon)}</div>
+          <div class="cat-row-name">${escapeHtml(c.name)}</div>
+          ${canDelete(categories, c.id, activeSession)
+            ? `<button class="mini-btn" onclick="removeCategory('${c.id}')" title="Usuń">🗑️</button>`
+            : `<button class="mini-btn blocked" onclick="alert('${activeSession && activeSession.category === c.id ? 'Zatrzymaj stoper, aby usunąć tę kategorię.' : 'Musi zostać co najmniej jedna kategoria.'}')">🗑️</button>`}
+        </div>`).join('');
+      const colors = freeColors(categories);
+      if (!colors.includes(newCatColor)) newCatColor = colors[0];
+      document.getElementById('newCatColors').innerHTML = colors.map(col =>
+        `<div class="swatch ${col === newCatColor ? 'selected' : ''}" style="background:${col}" onclick="pickCatColor('${col}')"></div>`).join('');
+    }
+
+    function pickCatColor(col) { newCatColor = col; renderCategoryList(); }
+
+    function addCategoryFromForm() {
+      const nameEl = document.getElementById('newCatName');
+      const iconEl = document.getElementById('newCatIcon');
+      const name = nameEl.value.trim();
+      if (!name) { nameEl.focus(); return; }
+      const next = addCategory(categories, name, iconEl.value.trim() || '🏷️', newCatColor, Date.now());
+      if (!next) { alert(`Kategoria „${name}” już jest.`); nameEl.focus(); return; }
+      categories = next;
+      nameEl.value = '';
+      iconEl.value = '';
+      saveCategories();
+      renderAll();
+      renderCategoryList();
+    }
+
+    function removeCategory(id) {
+      if (!canDelete(categories, id, activeSession)) return;
+      const cat = catById(categories, id);
+      const hasEntries = entries.some(e => e.category === id);
+      if (!confirm(`Usunąć kategorię „${cat.name}”?${hasEntries ? '\nWpisy zostaną w historii i statystykach.' : ''}`)) return;
+      categories = deleteCategory(categories, entries, id);
+      if (!categories.some(c => c.id === statsFilter)) statsFilter = 'all';
+      saveCategories();
+      renderAll();
+      renderCategoryList();
+    }
+
     function renderAll() {
       renderTimerUI();
       renderCategories();
@@ -1321,7 +1496,6 @@
 
     // Init UI
     document.getElementById('appVersion').textContent = DEMO ? 'Wersja demo' : `Wersja ${APP_VERSION}`;
-    document.getElementById('entryCategory').innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('');
     document.getElementById('todayDateLabel').textContent = new Date().toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' });
 
     const savedTheme = store.getItem(THEME_KEY) || 'light';
@@ -1333,7 +1507,7 @@
     };
 
     document.getElementById('exportBtn').onclick = () => {
-      const blob = new Blob([JSON.stringify(entries, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ entries, categories }, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -1346,9 +1520,20 @@
     document.getElementById('openManualBtn').onclick = openManualModal;
     document.getElementById('closeModalBtn').onclick = () => document.getElementById('entryModal').classList.remove('open');
     document.getElementById('saveEntryBtn').onclick = saveModalEntry;
+    document.getElementById('categoriesBtn').onclick = () => {
+      renderCategoryList();
+      document.getElementById('categoriesModal').classList.add('open');
+    };
+    document.getElementById('closeCategoriesBtn').onclick = () => document.getElementById('categoriesModal').classList.remove('open');
+    document.getElementById('addCategoryBtn').onclick = addCategoryFromForm;
     if (!DEMO) document.getElementById('seedDemoBtn').remove();
     else document.getElementById('seedDemoBtn').onclick = () => {
       entries = generateDemoEntries();
+      categories = loadCategories(null);
+      activeSession = null;
+      statsFilter = 'all';
+      document.getElementById('sessionNote').value = '';
+      saveCategories();
       saveAll();
       renderAll();
     };
