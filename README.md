@@ -27,7 +27,7 @@ Prosta aplikacja na Androida do mierzenia, na co idzie Twój czas. Jedno dotkni�
 ## Instalacja
 **[⬇️ Pobierz najnowszą wersję (APK)](https://github.com/michkam89/my-time/releases/latest/download/MojCzas.apk)** · [wszystkie wersje](https://github.com/michkam89/my-time/releases)
 
-Proof of concept: każdy push na `main` publikuje nowe wydanie `dev-<numer>`. Aktualizację instaluj na poprzednią wersję, bez odinstalowywania, inaczej stracisz historię. Szczegóły w [INSTRUKCJA_INSTALACJI.md](INSTRUKCJA_INSTALACJI.md).
+Proof of concept: każdy push na `main` publikuje nowe wydanie `v0.1.<numer>`. Aktualizację instaluj na poprzednią wersję, bez odinstalowywania, inaczej stracisz historię. Szczegóły w [INSTRUKCJA_INSTALACJI.md](INSTRUKCJA_INSTALACJI.md).
 
 ## Struktura
 - `app/`: aplikacja (jeden plik `index.html` + PWA), z której Capacitor buduje APK

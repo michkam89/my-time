@@ -640,6 +640,7 @@
         <button class="pill" id="seedDemoBtn">Załaduj przykładowe 7 dni</button>
       </div>
       <div id="historyList"></div>
+      <div id="appVersion" style="text-align:center;font-size:12px;color:var(--on-surface-muted);margin-top:16px;"></div>
     </section>
   </main>
 
@@ -715,6 +716,7 @@
 
     // Wersja demo (GH Pages): dane tylko w pamięci, znikają po odświeżeniu
     const DEMO = false;
+    const APP_VERSION = 'dev'; // CI podmienia na numer wydania
     const mem = {};
     const store = DEMO ? { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; } } : localStorage;
 
@@ -763,10 +765,7 @@
       return list;
     }
 
-    if (!entries) {
-      entries = generateDemoEntries();
-      store.setItem(STORAGE_KEY, JSON.stringify(entries));
-    }
+    if (!entries) entries = DEMO ? generateDemoEntries() : [];
 
     function saveAll() {
       store.setItem(STORAGE_KEY, JSON.stringify(entries));
@@ -1140,6 +1139,7 @@
     }
 
     // Init UI
+    document.getElementById('appVersion').textContent = DEMO ? 'Wersja demo' : `Wersja ${APP_VERSION}`;
     document.getElementById('entryCategory').innerHTML = CATEGORIES.map(c => `<option value="${c.id}">${c.icon} ${c.name}</option>`).join('');
     document.getElementById('todayDateLabel').textContent = new Date().toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -1165,7 +1165,8 @@
     document.getElementById('openManualBtn').onclick = openManualModal;
     document.getElementById('closeModalBtn').onclick = () => document.getElementById('entryModal').classList.remove('open');
     document.getElementById('saveEntryBtn').onclick = saveModalEntry;
-    document.getElementById('seedDemoBtn').onclick = () => {
+    if (!DEMO) document.getElementById('seedDemoBtn').remove();
+    else document.getElementById('seedDemoBtn').onclick = () => {
       entries = generateDemoEntries();
       saveAll();
       renderAll();
