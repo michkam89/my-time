@@ -589,6 +589,14 @@
       overflow: hidden;
     }
     .entry-item {
+      font: inherit;
+      color: inherit;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: none;
+      cursor: pointer;
+      min-height: 48px;
       border-bottom: 1px solid var(--border);
       padding: 12px 14px;
       display: flex;
@@ -597,12 +605,22 @@
       gap: 10px;
     }
     .day-list .entry-item:last-child { border-bottom: none; }
+    .entry-item:focus-visible { outline-offset: -2px; }
+    .cat-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .cat-chip {
+      font: inherit; font-weight: 600; font-size: 13px; color: inherit; cursor: pointer;
+      background: none; border: 1.5px solid var(--border); border-radius: 12px;
+      padding: 8px 10px; min-height: 40px; display: flex; gap: 5px; align-items: center;
+    }
+    .cat-chip[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--surface)); }
+    .btn-delete { width: 100%; margin-top: 10px; background: none; border: 0; color: var(--danger); font: inherit; font-weight: 600; padding: 10px; cursor: pointer; }
     .entry-left {
       display: flex;
       align-items: center;
       gap: 11px;
       min-width: 0;
     }
+    .entry-title, .entry-note { display: block; }
     .entry-title {
       font-size: 14px;
       font-weight: 700;
@@ -868,7 +886,7 @@
       <input type="hidden" id="editEntryId" />
       <div class="form-group">
         <label class="form-label">Kategoria</label>
-        <select class="form-control" id="entryCategory"></select>
+        <div class="cat-chips" id="entryCategory" role="group" aria-label="Kategoria"></div>
       </div>
       <div class="row-2">
         <div class="form-group">
@@ -896,6 +914,7 @@
         <input type="text" class="form-control" id="entryNoteInput" placeholder="Np. Zabawa klockami, odbiór materiałów..." />
       </div>
       <button class="btn btn-primary" style="width:100%;margin-top:6px;" id="saveEntryBtn">Zapisz wpis</button>
+      <button class="btn-delete" id="deleteEntryBtn" hidden>Usuń wpis</button>
     </div>
   </div>
 
@@ -1220,6 +1239,26 @@
       if (+date === +addDays(today, -1)) return 'Wczoraj';
       return date.toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', year: y === now.getFullYear() ? undefined : 'numeric' });
     }
+    function localDateStr(date = new Date()) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    const hhmm = date => `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+
+    // Zakres godzin wpisu: 'HH:MM–HH:MM' (koniec = start + czas trwania)
+    function timeRange(startTs, durationSec) {
+      return `${hhmm(new Date(startTs))}–${hhmm(new Date(startTs + durationSec * 1000))}`;
+    }
+
+    // Domyślny start ręcznego wpisu: godzinę temu, minuty w dół do pełnych 5
+    function manualDefaults(now) {
+      const t = new Date(+now - 3600 * 1000);
+      t.setMinutes(t.getMinutes() - t.getMinutes() % 5, 0, 0);
+      return { date: localDateStr(t), time: hhmm(t) };
+    }
     // </stats-core>
 
     // Wersja demo (GH Pages): dane tylko w pamięci, znikają po odświeżeniu
@@ -1235,13 +1274,6 @@
     let statsMode = 'calendar';
     let statsFilter = 'all';
     let selectedBarIdx = null;
-
-    function localDateStr(date = new Date()) {
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, '0');
-      const d = String(date.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    }
 
     function generateDemoEntries() {
       const list = [];
@@ -1592,7 +1624,7 @@
     function renderHistory() {
       const container = document.getElementById('historyList');
       if (!entries.length) {
-        container.innerHTML = `<div class="card" style="text-align:center;color:var(--on-surface-muted);">Brak zapisanych wpisów.</div>`;
+        container.innerHTML = `<div class="card" style="text-align:center;color:var(--on-surface-muted);">Dotknij kategorię na Liczniku, żeby zacząć mierzyć, albo dodaj wpis ręcznie.</div>`;
         return;
       }
       const sorted = [...entries].sort((a, b) => b.startTs - a.startTs);
@@ -1608,22 +1640,17 @@
         const dayTotal = dayEntries.reduce((s, e) => s + e.durationSec, 0);
         const itemsHtml = dayEntries.map(e => {
           const cat = catById(categories, e.category);
-          const timeStr = new Date(e.startTs).toTimeString().slice(0, 5);
           return `
-            <div class="entry-item">
-              <div class="entry-left">
-                <div class="cat-icon" style="--cat-color:${cat.color}">${escapeHtml(cat.icon)}</div>
-                <div style="min-width:0;">
-                  <div class="entry-title">${escapeHtml(cat.name)} <span style="font-weight:400;font-size:12px;color:var(--on-surface-muted);">• ${timeStr}</span></div>
-                  <div class="entry-note">${escapeHtml(e.note || 'Bez notatki')}</div>
-                </div>
-              </div>
-              <div class="entry-right">
-                <span class="entry-dur">${fmtDuration(e.durationSec)}</span>
-                <button class="mini-btn" onclick="openEditModal('${e.id}')" aria-label="Edytuj wpis: ${escapeHtml(cat.name)}, ${timeStr}">✏️</button>
-                <button class="mini-btn" onclick="deleteEntry('${e.id}')" aria-label="Usuń wpis: ${escapeHtml(cat.name)}, ${timeStr}">🗑️</button>
-              </div>
-            </div>
+            <button class="entry-item" onclick="openEditModal('${e.id}')">
+              <span class="entry-left">
+                <span class="cat-icon" style="--cat-color:${cat.color}" aria-hidden="true">${escapeHtml(cat.icon)}</span>
+                <span style="min-width:0;">
+                  <span class="entry-title">${escapeHtml(cat.name)}</span>
+                  <span class="entry-note">${timeRange(e.startTs, e.durationSec)} · ${escapeHtml(e.note || 'Bez notatki')}</span>
+                </span>
+              </span>
+              <span class="entry-dur">${fmtDuration(e.durationSec)}</span>
+            </button>
           `;
         }).join('');
         return `<div class="history-day">${dayHeading(date, now)} • Suma: ${fmtDuration(dayTotal)}</div><div class="day-list">${itemsHtml}</div>`;
@@ -1660,20 +1687,28 @@
       history.replaceState({ sheet: toId }, '');
     }
 
-    function fillCategorySelect(selectedId) {
+    let entryCategoryId = '';
+    function fillCategoryChips(selectedId) {
+      entryCategoryId = selectedId;
       const opts = activeCategories(categories);
-      if (!opts.some(c => c.id === selectedId)) opts.push(catById(categories, selectedId));
-      const sel = document.getElementById('entryCategory');
-      sel.innerHTML = opts.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`).join('');
-      sel.value = selectedId;
+      // Zarchiwizowana lub nieznana kategoria wpisu zostaje na liście, żeby zapis nie zmienił `category`
+      if (!opts.some(c => c.id === selectedId)) opts.push({ ...catById(categories, selectedId), id: selectedId });
+      const box = document.getElementById('entryCategory');
+      box.innerHTML = opts.map(c => `<button type="button" class="cat-chip" data-id="${escapeHtml(c.id)}" style="--c:${c.color}" aria-pressed="${c.id === selectedId}"><span aria-hidden="true">${escapeHtml(c.icon)}</span>${escapeHtml(c.name)}</button>`).join('');
+      box.querySelectorAll('.cat-chip').forEach(b => b.onclick = () => {
+        entryCategoryId = b.dataset.id;
+        box.querySelectorAll('.cat-chip').forEach(x => x.setAttribute('aria-pressed', x === b));
+      });
     }
 
     function openManualModal() {
       document.getElementById('modalTitle').textContent = 'Dodaj wpis ręcznie';
       document.getElementById('editEntryId').value = '';
-      fillCategorySelect(activeCategories(categories)[0].id);
-      document.getElementById('entryDate').value = localDateStr();
-      document.getElementById('entryTime').value = '10:00';
+      document.getElementById('deleteEntryBtn').hidden = true;
+      fillCategoryChips(activeCategories(categories)[0].id);
+      const def = manualDefaults(new Date());
+      document.getElementById('entryDate').value = def.date;
+      document.getElementById('entryTime').value = def.time;
       document.getElementById('entryHours').value = 1;
       document.getElementById('entryMinutes').value = 0;
       document.getElementById('entryNoteInput').value = '';
@@ -1686,7 +1721,8 @@
       if (!e) return;
       document.getElementById('modalTitle').textContent = 'Edytuj wpis';
       document.getElementById('editEntryId').value = e.id;
-      fillCategorySelect(e.category);
+      document.getElementById('deleteEntryBtn').hidden = false;
+      fillCategoryChips(e.category);
       document.getElementById('entryDate').value = e.date;
       document.getElementById('entryTime').value = new Date(e.startTs).toTimeString().slice(0, 5);
       document.getElementById('entryHours').value = Math.floor(e.durationSec / 3600);
@@ -1698,7 +1734,7 @@
 
     function saveModalEntry() {
       const id = document.getElementById('editEntryId').value;
-      const category = document.getElementById('entryCategory').value;
+      const category = entryCategoryId;
       const date = document.getElementById('entryDate').value || localDateStr();
       const time = document.getElementById('entryTime').value || '10:00';
       const h = parseInt(document.getElementById('entryHours').value || '0', 10);
@@ -1860,6 +1896,11 @@
     document.getElementById('openManualBtn').onclick = openManualModal;
     document.getElementById('closeModalBtn').onclick = closeSheet;
     document.getElementById('saveEntryBtn').onclick = saveModalEntry;
+    document.getElementById('deleteEntryBtn').onclick = () => {
+      const id = document.getElementById('editEntryId').value;
+      closeSheet();
+      deleteEntry(id);
+    };
     document.getElementById('menuCategoriesBtn').onclick = () => {
       renderCategoryList();
       switchSheet('categoriesModal');

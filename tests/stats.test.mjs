@@ -7,10 +7,12 @@ import { readFileSync } from 'node:fs';
 const html = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
 const core = html.match(/\/\/ <stats-core>([\s\S]*?)\/\/ <\/stats-core>/);
 if (!core) throw new Error('Brak bloku // <stats-core> … // </stats-core> w app/index.html');
-const { addMonths, statsWindow, prevWindow, sumByCat, daysStarted, fmtDelta, fmtTotal, dayHeading } = new Function(
+const { addMonths, statsWindow, prevWindow, sumByCat, daysStarted, fmtDelta, fmtTotal, dayHeading, timeRange, manualDefaults } = new Function(
   core[1] + `; return { addMonths, statsWindow, prevWindow, sumByCat, daysStarted, fmtDelta,
     fmtTotal: typeof fmtTotal !== 'undefined' ? fmtTotal : undefined,
-    dayHeading: typeof dayHeading !== 'undefined' ? dayHeading : undefined };`
+    dayHeading: typeof dayHeading !== 'undefined' ? dayHeading : undefined,
+    timeRange: typeof timeRange !== 'undefined' ? timeRange : undefined,
+    manualDefaults: typeof manualDefaults !== 'undefined' ? manualDefaults : undefined };`
 )();
 
 const d = s => new Date(s);
@@ -126,4 +128,15 @@ test('dayHeading', () => {
   assert.equal(dayHeading('2026-12-01', now), 'wtorek, 1 grudnia');
   assert.equal(dayHeading('2025-12-02', now), 'wtorek, 2 grudnia 2025');
   assert.equal(dayHeading('2026-03-29', d('2026-03-30T08:00')), 'Wczoraj'); // zmiana czasu
+});
+
+test('timeRange: początek–koniec, także po północy', () => {
+  assert.equal(timeRange(+d('2026-12-03T13:15'), 71 * 60), '13:15–14:26');
+  assert.equal(timeRange(+d('2026-12-03T23:30'), 75 * 60), '23:30–00:45');
+});
+test('manualDefaults: godzinę temu, w dół do 5 min, data startu', () => {
+  assert.deepEqual(manualDefaults(d('2026-12-03T14:03')), { date: '2026-12-03', time: '13:00' });
+  assert.deepEqual(manualDefaults(d('2026-12-03T13:58')), { date: '2026-12-03', time: '12:55' });
+  assert.deepEqual(manualDefaults(d('2026-12-04T00:30')), { date: '2026-12-03', time: '23:30' });
+  assert.deepEqual(manualDefaults(d('2026-03-29T03:10')), { date: '2026-03-29', time: '01:10' });
 });
