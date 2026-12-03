@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#4F46E5" />
+  <meta name="theme-color" content="#F6F7FB" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -18,14 +18,13 @@
       --surface-variant: #ECEEF6;
       --on-surface: #181B24;
       --on-surface-muted: #5E6475;
-      --primary: #4F46E5;
+      --primary: #1C1F26;
       --on-primary: #FFFFFF;
-      --primary-container: #E0E7FF;
-      --on-primary-container: #1E1B4B;
+      --primary-container: #E4E6EB;
+      --on-primary-container: #1C1F26;
       --border: #E2E6F0;
-      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
       --danger: #DC2626;
-      --inverse-primary: #A5B4FC;
+      --inverse-primary: #FFFFFF;
       --safe-top: env(safe-area-inset-top, 12px);
       --safe-bottom: env(safe-area-inset-bottom, 12px);
     }
@@ -35,14 +34,13 @@
       --surface-variant: #222938;
       --on-surface: #F1F5F9;
       --on-surface-muted: #94A3B8;
-      --primary: #818CF8;
-      --on-primary: #1E1B4B;
-      --primary-container: #262A4D;
-      --on-primary-container: #E0E7FF;
+      --primary: #E6E8EE;
+      --on-primary: #14161C;
+      --primary-container: #2A303C;
+      --on-primary-container: #E6E8EE;
       --border: #283042;
-      --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
       --danger: #F87171;
-      --inverse-primary: #4F46E5;
+      --inverse-primary: #0E1117;
     }
     * {
       box-sizing: border-box;
@@ -117,13 +115,27 @@
       border: 1px solid var(--border);
       border-radius: 24px;
       padding: 18px;
-      box-shadow: var(--shadow);
       margin-bottom: 16px;
       position: relative;
       overflow: hidden;
     }
-    .timer-card.running {
-      border-color: var(--active-color, var(--primary));
+    .timer-card.in-session {
+      border-color: transparent;
+      background: color-mix(in srgb, var(--active-color) 12%, #FFFFFF);
+    }
+    [data-theme="dark"] .timer-card.in-session {
+      background: color-mix(in srgb, var(--active-color) 18%, var(--surface));
+    }
+    .timer-card.in-session .timer-display {
+      color: color-mix(in srgb, var(--active-color) 55%, black);
+    }
+    [data-theme="dark"] .timer-card.in-session .timer-display {
+      color: color-mix(in srgb, var(--active-color) 55%, white);
+    }
+    .timer-card.in-session .status-pill,
+    .timer-card.in-session .note-input,
+    .timer-card.in-session .btn-secondary {
+      background: var(--surface);
     }
     .timer-top {
       display: flex;
@@ -151,8 +163,10 @@
       border-radius: 50%;
       background: #94A3B8;
     }
+    .timer-card.in-session .pulse-dot {
+      background: var(--active-color);
+    }
     .timer-card.running .pulse-dot {
-      background: var(--active-color, #22C55E);
       animation: pulse 1.3s infinite;
     }
     @keyframes pulse {
@@ -312,7 +326,7 @@
       padding: 14px 18px;
       font-size: 14px;
       font-weight: 700;
-      box-shadow: 0 8px 22px rgba(79, 70, 229, 0.35);
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.30);
       cursor: pointer;
       z-index: 30;
       display: flex;
@@ -353,6 +367,7 @@
       border: none;
       background: none;
       color: var(--inverse-primary);
+      text-decoration: underline;
       font: inherit;
       font-weight: 700;
       padding: 10px 12px;
@@ -386,8 +401,8 @@
       cursor: pointer;
     }
     .mode-btn.active {
-      background: var(--surface);
-      color: var(--on-surface);
+      background: var(--primary);
+      color: var(--on-primary);
       border-color: var(--primary);
     }
     .tiles {
@@ -401,7 +416,6 @@
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 10px 12px;
-      box-shadow: var(--shadow);
     }
     .tile.wide { grid-column: 1 / -1; }
     .tile-label { font-size: 11.5px; color: var(--on-surface-muted); }
@@ -429,7 +443,6 @@
       border-radius: 22px;
       padding: 16px;
       margin-bottom: 14px;
-      box-shadow: var(--shadow);
     }
     .card-title {
       font-size: 15px;
@@ -556,17 +569,21 @@
       color: var(--on-surface-muted);
       margin: 14px 2px 8px;
     }
-    .entry-item {
+    .day-list {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 16px;
+      overflow: hidden;
+    }
+    .entry-item {
+      border-bottom: 1px solid var(--border);
       padding: 12px 14px;
-      margin-bottom: 8px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
     }
+    .day-list .entry-item:last-child { border-bottom: none; }
     .entry-left {
       display: flex;
       align-items: center;
@@ -1258,7 +1275,7 @@
       const stopBtn = document.getElementById('stopSaveBtn');
 
       if (!activeSession) {
-        card.classList.remove('running');
+        card.classList.remove('running', 'in-session');
         card.style.removeProperty('--active-color');
         label.textContent = 'Brak aktywnej sesji';
         display.textContent = '00:00:00';
@@ -1270,6 +1287,7 @@
 
       const cat = catById(categories, activeSession.category);
       card.style.setProperty('--active-color', cat.color);
+      card.classList.add('in-session');
       card.classList.toggle('running', !activeSession.paused);
       label.textContent = `${cat.icon} ${cat.name}${activeSession.paused ? ' (Wstrzymano)' : ''}`;
       display.textContent = fmtHMS(getActiveElapsedSec());
@@ -1472,7 +1490,7 @@
             </div>
           `;
         }).join('');
-        return `<div class="history-day">${dayHeading(date, now)} • Suma: ${fmtDuration(dayTotal)}</div>${itemsHtml}`;
+        return `<div class="history-day">${dayHeading(date, now)} • Suma: ${fmtDuration(dayTotal)}</div><div class="day-list">${itemsHtml}</div>`;
       }).join('');
     }
 
