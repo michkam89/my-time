@@ -1,0 +1,137 @@
+<style>
+  .ph { width: 290px; border-radius: 28px; padding: 12px 12px 14px; font-family: Roboto, "Segoe UI", sans-serif; position: relative; overflow: hidden; border: 1px solid #0002; }
+  .ph.light { --bg:#F6F7FB; --surface:#FFFFFF; --sv:#ECEEF6; --on:#181B24; --mut:#5E6475; --border:#E2E6F0; --pri:#1C1F26; --onpri:#FFFFFF; --mixbase:#FFFFFF; --shade:#000; background: var(--bg); color: var(--on); }
+  .ph.dark  { --bg:#0E1117; --surface:#171C26; --sv:#222938; --on:#F1F5F9; --mut:#94A3B8; --border:#283042; --pri:#E6E8EE; --onpri:#14161C; --mixbase:#171C26; --shade:#FFF; background: var(--bg); color: var(--on); }
+  .hd { display:flex; justify-content:space-between; align-items:center; padding:4px 4px 10px; }
+  .hd b { font-size:17px; } .hd small { display:block; font-size:10px; color:var(--mut); }
+  .more { width:32px; height:32px; border-radius:10px; border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-weight:700; color:var(--on); }
+  .tc { border-radius:20px; padding:14px; margin-bottom:12px; background: color-mix(in srgb, var(--cat) var(--tint), var(--mixbase)); }
+  .ph.light .tc { --tint: 12%; } .ph.dark .tc { --tint: 18%; }
+  .top { display:flex; justify-content:space-between; align-items:center; font-size:11px; margin-bottom:6px; }
+  .pill { display:inline-flex; gap:6px; align-items:center; font-weight:600; padding:4px 10px; border-radius:99px; background:var(--surface); }
+  .dot { width:7px; height:7px; border-radius:50%; background:var(--cat); }
+  .digits { font-size:38px; font-weight:800; text-align:center; letter-spacing:-1px; font-variant-numeric:tabular-nums; margin:4px 0 10px; }
+  .A .digits { color: color-mix(in srgb, var(--cat) 55%, var(--shade)); }
+  .B .digits { color: var(--on); }
+  .B .tc { box-shadow: inset 4px 0 0 var(--cat); }
+  .note { background:var(--surface); border-radius:12px; padding:8px 12px; font-size:12px; color:var(--mut); margin-bottom:10px; }
+  .btns { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .b { border-radius:12px; padding:10px 6px; font-size:12px; font-weight:600; text-align:center; }
+  .b.sec { background:var(--surface); color:var(--on); }
+  .b.pri { background:var(--pri); color:var(--onpri); }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .tile { background:var(--surface); border:1.5px solid var(--border); border-radius:16px; padding:10px; font-size:12px; }
+  .tile.sel { border-color: var(--c); }
+  .ic { width:28px; height:28px; border-radius:9px; display:flex; align-items:center; justify-content:center; background: color-mix(in srgb, var(--c) 16%, transparent); margin-bottom:6px; }
+  .tile b { display:block; font-size:13px; } .tile span { color:var(--mut); font-size:11px; }
+  .bar { height:4px; border-radius:9px; background:var(--sv); margin-top:6px; overflow:hidden; } .bar i { display:block; height:100%; background:var(--c); }
+  .fab { position:absolute; right:14px; bottom:14px; background:var(--pri); color:var(--onpri); border-radius:14px; padding:10px 14px; font-size:12px; font-weight:700; box-shadow:0 6px 18px #0004; }
+  .row { display:flex; gap:14px; flex-wrap:wrap; justify-content:center; padding:8px 0; }
+  .cap { font-size:12px; text-align:center; color:#888; margin-top:6px; }
+  .tokens { font-size:13px; line-height:1.6; }
+  .sw { display:inline-block; width:14px; height:14px; border-radius:4px; vertical-align:middle; border:1px solid #8884; margin-right:4px; }
+</style>
+
+<h2>Karta stopera w trakcie pomiaru: jaki kolor mają cyfry?</h2>
+<p class="subtitle">Tło karty jest w obu wariantach zabarwione kolorem trwającej kategorii (#29). Przyciski i FAB mają nowy kolor główny: grafit, spoza palety kategorii. Po lewej Budowa w jasnym motywie, po prawej Praca w ciemnym. Na tych dwóch parach kolorów czysty kolor kategorii nie spełnia kontrastu z #27.</p>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>Cyfry w odcieniu koloru kategorii</h3>
+      <p>Cyfry są w kolorze kategorii, ale przyciemnionym w jasnym motywie i rozjaśnionym w ciemnym. Jeden wzór działa dla wszystkich 10 kolorów palety. Najsłabszy kontrast to ok. 5,4:1, a wymagane jest 3:1. Z daleka najlepiej widać, co jest mierzone.</p>
+      <div class="row A">
+        <div>
+          <div class="ph light" style="--cat:#F59E0B">
+            <div class="hd"><div><b>Mój Czas</b><small>czwartek, 3 grudnia</small></div><div class="more">⋯</div></div>
+            <div class="tc">
+              <div class="top"><span class="pill"><span class="dot"></span>🏗️ Budowa</span><span style="color:var(--mut)">Dzisiaj: 2h 42m</span></div>
+              <div class="digits">00:42:17</div>
+              <div class="note">Odbiór materiałów</div>
+              <div class="btns"><div class="b sec">⏸ Pauza</div><div class="b pri">⏹ Zakończ i zapisz</div></div>
+            </div>
+            <div class="grid">
+              <div class="tile" style="--c:#EC4899"><div class="ic">🧸</div><b>Dziecko</b><span>1h 11m (44%)</span><div class="bar"><i style="width:44%"></i></div></div>
+              <div class="tile sel" style="--c:#F59E0B"><div class="ic">🏗️</div><b>Budowa</b><span>42m (26%)</span><div class="bar"><i style="width:26%"></i></div></div>
+            </div>
+            <div style="height:40px"></div>
+            <div class="fab">+ Dodaj ręcznie</div>
+          </div>
+          <div class="cap">jasny · Budowa</div>
+        </div>
+        <div>
+          <div class="ph dark" style="--cat:#4F46E5">
+            <div class="hd"><div><b>Mój Czas</b><small>czwartek, 3 grudnia</small></div><div class="more">⋯</div></div>
+            <div class="tc">
+              <div class="top"><span class="pill"><span class="dot"></span>💻 Praca</span><span style="color:var(--mut)">Dzisiaj: 2h 42m</span></div>
+              <div class="digits">01:31:05</div>
+              <div class="note">Dodaj krótką notatkę…</div>
+              <div class="btns"><div class="b sec">⏸ Pauza</div><div class="b pri">⏹ Zakończ i zapisz</div></div>
+            </div>
+            <div class="grid">
+              <div class="tile" style="--c:#EC4899"><div class="ic">🧸</div><b>Dziecko</b><span>1h 11m (44%)</span><div class="bar"><i style="width:44%"></i></div></div>
+              <div class="tile sel" style="--c:#4F46E5"><div class="ic">💻</div><b>Praca</b><span>1h 31m (56%)</span><div class="bar"><i style="width:56%"></i></div></div>
+            </div>
+            <div style="height:40px"></div>
+            <div class="fab">+ Dodaj ręcznie</div>
+          </div>
+          <div class="cap">ciemny · Praca</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>Cyfry neutralne, kolor tylko w tle i pasku z boku</h3>
+      <p>Cyfry są zawsze czarne albo białe, z kontrastem ok. 10:1 lub wyższym. Kategorię zdradzają zabarwione tło i pasek po lewej. Ten wariant jest spokojniejszy, ale akcent jest słabszy niż w A.</p>
+      <div class="row B">
+        <div>
+          <div class="ph light" style="--cat:#F59E0B">
+            <div class="hd"><div><b>Mój Czas</b><small>czwartek, 3 grudnia</small></div><div class="more">⋯</div></div>
+            <div class="tc">
+              <div class="top"><span class="pill"><span class="dot"></span>🏗️ Budowa</span><span style="color:var(--mut)">Dzisiaj: 2h 42m</span></div>
+              <div class="digits">00:42:17</div>
+              <div class="note">Odbiór materiałów</div>
+              <div class="btns"><div class="b sec">⏸ Pauza</div><div class="b pri">⏹ Zakończ i zapisz</div></div>
+            </div>
+            <div class="grid">
+              <div class="tile" style="--c:#EC4899"><div class="ic">🧸</div><b>Dziecko</b><span>1h 11m (44%)</span><div class="bar"><i style="width:44%"></i></div></div>
+              <div class="tile sel" style="--c:#F59E0B"><div class="ic">🏗️</div><b>Budowa</b><span>42m (26%)</span><div class="bar"><i style="width:26%"></i></div></div>
+            </div>
+            <div style="height:40px"></div>
+            <div class="fab">+ Dodaj ręcznie</div>
+          </div>
+          <div class="cap">jasny · Budowa</div>
+        </div>
+        <div>
+          <div class="ph dark" style="--cat:#4F46E5">
+            <div class="hd"><div><b>Mój Czas</b><small>czwartek, 3 grudnia</small></div><div class="more">⋯</div></div>
+            <div class="tc">
+              <div class="top"><span class="pill"><span class="dot"></span>💻 Praca</span><span style="color:var(--mut)">Dzisiaj: 2h 42m</span></div>
+              <div class="digits">01:31:05</div>
+              <div class="note">Dodaj krótką notatkę…</div>
+              <div class="btns"><div class="b sec">⏸ Pauza</div><div class="b pri">⏹ Zakończ i zapisz</div></div>
+            </div>
+            <div class="grid">
+              <div class="tile" style="--c:#EC4899"><div class="ic">🧸</div><b>Dziecko</b><span>1h 11m (44%)</span><div class="bar"><i style="width:44%"></i></div></div>
+              <div class="tile sel" style="--c:#4F46E5"><div class="ic">💻</div><b>Praca</b><span>1h 31m (56%)</span><div class="bar"><i style="width:56%"></i></div></div>
+            </div>
+            <div style="height:40px"></div>
+            <div class="fab">+ Dodaj ręcznie</div>
+          </div>
+          <div class="cap">ciemny · Praca</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section tokens">
+  <h3>Kolor główny (moja propozycja, wspólna dla obu wariantów)</h3>
+  <span class="sw" style="background:#1C1F26"></span>jasny motyw: grafit <code>#1C1F26</code> z białym tekstem (16,5:1)<br>
+  <span class="sw" style="background:#E6E8EE"></span>ciemny motyw: jasna szarość <code>#E6E8EE</code> z ciemnym tekstem<br>
+  Żaden z 10 kolorów palety nie jest neutralny w ten sposób, więc przycisk nie wygląda jak kategoria. Karta stopera nie ma cienia. Cień zostaje tylko dla FAB, arkuszy i paska „Cofnij”.
+</div>

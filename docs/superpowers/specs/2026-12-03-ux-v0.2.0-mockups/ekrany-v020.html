@@ -1,0 +1,177 @@
+<style>
+  .wrap { display:flex; flex-wrap:wrap; gap:18px; justify-content:center; }
+  .ph { width:270px; height:540px; border-radius:28px; padding:12px; font-family: Roboto, "Segoe UI", sans-serif; position:relative; overflow:hidden; border:1px solid #0002;
+        --bg:#F6F7FB; --surface:#FFFFFF; --sv:#ECEEF6; --on:#181B24; --mut:#5E6475; --border:#E2E6F0; --pri:#1C1F26; --onpri:#FFFFFF; background:var(--bg); color:var(--on); font-size:12px; }
+  .cap { text-align:center; font-size:12px; color:#888; margin-top:6px; max-width:270px; }
+  .hd { display:flex; justify-content:space-between; align-items:center; padding:2px 4px 10px; }
+  .hd b { font-size:16px; } .hd small { display:block; font-size:10px; color:var(--mut); }
+  .more { width:30px; height:30px; border-radius:10px; border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-weight:700; }
+  .idle { display:flex; justify-content:space-between; align-items:center; background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:10px 12px; margin-bottom:10px; }
+  .idle span { color:var(--mut); }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+  .tile { background:var(--surface); border:1.5px solid var(--border); border-radius:14px; padding:8px 9px; }
+  .tile.span { grid-column:span 2; }
+  .ic { width:24px; height:24px; border-radius:8px; display:inline-flex; align-items:center; justify-content:center; background:color-mix(in srgb, var(--c) 16%, transparent); margin-bottom:4px; font-size:13px; }
+  .tile b { display:block; font-size:12px; } .tile span { color:var(--mut); font-size:10px; }
+  .bar { height:4px; border-radius:9px; background:var(--sv); margin-top:5px; overflow:hidden; } .bar i { display:block; height:100%; background:var(--c); }
+  .fab { position:absolute; right:12px; bottom:62px; background:var(--pri); color:var(--onpri); border-radius:14px; padding:9px 13px; font-weight:700; box-shadow:0 6px 18px #0004; }
+  .nav { position:absolute; left:0; right:0; bottom:0; height:50px; background:var(--surface); border-top:1px solid var(--border); display:flex; justify-content:space-around; align-items:center; font-size:10px; color:var(--mut); }
+  .nav .on { color:var(--on); font-weight:700; }
+  .dim { position:absolute; inset:0; background:#0006; }
+  .sheet { position:absolute; left:0; right:0; bottom:0; background:var(--surface); border-radius:20px 20px 0 0; padding:14px; box-shadow:0 -6px 20px #0003; }
+  .sheet h4 { margin:0 0 8px; font-size:14px; }
+  .mrow { display:flex; justify-content:space-between; align-items:center; padding:11px 2px; border-bottom:1px solid var(--border); }
+  .mrow:last-child { border-bottom:none; }
+  .seg { display:flex; background:var(--sv); border-radius:10px; padding:2px; font-size:10px; }
+  .seg span { padding:4px 7px; border-radius:8px; } .seg .on { background:var(--surface); font-weight:700; box-shadow:0 1px 2px #0002; }
+  .lbtn { border:1px solid var(--border); border-radius:9px; padding:4px 8px; font-size:10px; font-weight:600; }
+  .day { font-size:11px; font-weight:700; color:var(--mut); margin:8px 4px 4px; }
+  .list { background:var(--surface); border-radius:14px; border:1px solid var(--border); }
+  .er { display:flex; gap:8px; align-items:center; padding:9px 10px; min-height:48px; border-bottom:1px solid var(--border); }
+  .er:last-child { border-bottom:none; }
+  .er .t { flex:1; min-width:0; } .er .t b { font-size:12px; } .er .t div { color:var(--mut); font-size:10px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .er .d { font-weight:700; font-variant-numeric:tabular-nums; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+  .chip { flex:none; border:1.5px solid var(--border); border-radius:12px; padding:6px 8px; display:flex; gap:5px; align-items:center; font-weight:600; }
+  .chip.sel { border-color:var(--c); background:color-mix(in srgb, var(--c) 14%, var(--surface)); }
+  .fl { font-size:10px; color:var(--mut); margin-bottom:3px; }
+  .fi { border:1px solid var(--border); background:var(--sv); border-radius:10px; padding:7px 9px; margin-bottom:8px; }
+  .r2 { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+  .pbtn { background:var(--pri); color:var(--onpri); border-radius:12px; padding:10px; text-align:center; font-weight:700; }
+  .del { color:#DC2626; text-align:center; font-weight:600; padding:9px; margin-top:4px; }
+  .segw { display:flex; background:var(--sv); border-radius:12px; padding:3px; margin-bottom:6px; }
+  .segw span { flex:1; text-align:center; padding:6px 0; border-radius:9px; font-size:11px; } .segw .on { background:var(--surface); font-weight:700; }
+  .modes { display:flex; gap:6px; margin-bottom:6px; } .modes span { border:1px solid var(--border); border-radius:99px; padding:3px 9px; font-size:10px; } .modes .on { background:var(--pri); color:var(--onpri); border-color:var(--pri); }
+  .per { display:flex; justify-content:space-between; align-items:center; font-weight:700; padding:4px 6px 8px; } .per .off { color:#C3C7D1; }
+  .tiles { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:8px; }
+  .tl { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:7px 9px; } .tl div { font-size:10px; color:var(--mut); } .tl b { font-size:13px; }
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:10px; }
+  .dw { display:flex; gap:10px; align-items:center; }
+  .lg { flex:1; } .lr { display:flex; justify-content:space-between; padding:5px 6px; border-radius:8px; font-size:11px; }
+  .lr.sel { background:color-mix(in srgb, #F59E0B 16%, var(--surface)); box-shadow: inset 0 0 0 1.5px #F59E0B; font-weight:700; }
+  .lr .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; }
+  .note { font-size:13px; line-height:1.55; max-width:900px; margin:16px auto 0; }
+</style>
+
+<h2>v0.2.0: pozostałe ekrany według issue</h2>
+<p class="subtitle">Jasny motyw, grafit, karta stopera jak w wariancie A. Wszystko pochodzi z opisów w issue. Moje propozycje są opisane pod makietami.</p>
+
+<div class="wrap">
+  <!-- 1. Licznik bez sesji -->
+  <div>
+    <div class="ph">
+      <div class="hd"><div><b>Mój Czas</b><small>czwartek, 3 grudnia</small></div><div class="more">⋯</div></div>
+      <div class="idle"><span>Dotknij kategorię, żeby zacząć mierzyć</span><b>Dzisiaj: 4h 23m</b></div>
+      <div class="grid">
+        <div class="tile" style="--c:#EC4899"><div class="ic">🧸</div><b>Dziecko</b><span>1h 11m (27%)</span><div class="bar"><i style="width:27%"></i></div></div>
+        <div class="tile" style="--c:#F59E0B"><div class="ic">🏗️</div><b>Budowa</b><span>1h 41m (38%)</span><div class="bar"><i style="width:38%"></i></div></div>
+        <div class="tile" style="--c:#10B981"><div class="ic">🏠</div><b>Domowe sprawy</b><span>0m (0%)</span><div class="bar"><i style="width:0"></i></div></div>
+        <div class="tile" style="--c:#4F46E5"><div class="ic">💻</div><b>Praca</b><span>1h 31m (35%)</span><div class="bar"><i style="width:35%"></i></div></div>
+        <div class="tile span" style="--c:#8B5CF6"><div class="ic">✨</div><b>Inne</b><span>0m (0%)</span><div class="bar"><i style="width:0"></i></div></div>
+      </div>
+      <div class="fab">+ Dodaj ręcznie</div>
+      <div class="nav"><span class="on">⏱️ Licznik</span><span>📊 Statystyki</span><span>🗂️ Historia</span></div>
+    </div>
+    <div class="cap"><b>Licznik bez sesji</b> (#21). Bez „00:00:00” i bez nagłówka sekcji. Widać wszystkie 5 kategorii.</div>
+  </div>
+
+  <!-- 2. Menu ⋯ -->
+  <div>
+    <div class="ph">
+      <div class="hd"><div><b>Mój Czas</b><small>czwartek, 3 grudnia</small></div><div class="more">⋯</div></div>
+      <div class="idle"><span>Dotknij kategorię…</span><b>Dzisiaj: 4h 23m</b></div>
+      <div class="dim"></div>
+      <div class="sheet">
+        <h4>Menu</h4>
+        <div class="mrow"><span>🏷️ Kategorie</span><span style="color:var(--mut)">›</span></div>
+        <div class="mrow"><span>🌓 Motyw</span><span class="seg"><span class="on">Systemowy</span><span>Jasny</span><span>Ciemny</span></span></div>
+        <div class="mrow"><span>💾 Kopia zapasowa</span><span style="display:flex;gap:5px"><span class="lbtn">Eksportuj</span><span class="lbtn">Importuj</span></span></div>
+        <div class="mrow"><span>📲 Zainstaluj na ekranie głównym</span><span style="color:var(--mut)">›</span></div>
+      </div>
+    </div>
+    <div class="cap"><b>Menu „⋯”</b> (#20, #19, #18). Wiersz „Zainstaluj” pojawia się tylko wtedy, gdy przeglądarka na to pozwala.</div>
+  </div>
+
+  <!-- 3. Historia -->
+  <div>
+    <div class="ph">
+      <div class="hd"><div><b>Mój Czas</b><small>czwartek, 3 grudnia</small></div><div class="more">⋯</div></div>
+      <div class="day">Dzisiaj · Suma: 2h 42m</div>
+      <div class="list">
+        <div class="er"><div class="ic" style="--c:#4F46E5">💻</div><div class="t"><b>Praca</b><div>13:15–14:46 · Raport kwartalny</div></div><span class="d">1h 31m</span></div>
+        <div class="er"><div class="ic" style="--c:#EC4899">🧸</div><div class="t"><b>Dziecko</b><div>10:05–11:16 · Zabawa klockami</div></div><span class="d">1h 11m</span></div>
+      </div>
+      <div class="day">Wczoraj · Suma: 3h 05m</div>
+      <div class="list">
+        <div class="er"><div class="ic" style="--c:#F59E0B">🏗️</div><div class="t"><b>Budowa</b><div>16:30–18:10 · Odbiór materiałów</div></div><span class="d">1h 40m</span></div>
+        <div class="er"><div class="ic" style="--c:#10B981">🏠</div><div class="t"><b>Domowe sprawy</b><div>08:00–09:25 · Bez notatki</div></div><span class="d">1h 25m</span></div>
+      </div>
+      <div class="fab">+ Dodaj ręcznie</div>
+      <div class="nav"><span>⏱️ Licznik</span><span>📊 Statystyki</span><span class="on">🗂️ Historia</span></div>
+    </div>
+    <div class="cap"><b>Historia</b> (#22, #29). Wpisy dnia na jednej liście z separatorami. Cały wiersz otwiera edycję. Koniec to start plus czas trwania.</div>
+  </div>
+
+  <!-- 4. Ręczny wpis / edycja -->
+  <div>
+    <div class="ph">
+      <div class="dim"></div>
+      <div class="sheet" style="top:70px">
+        <h4>Edytuj wpis</h4>
+        <div class="fl">Kategoria</div>
+        <div class="chips">
+          <span class="chip" style="--c:#EC4899">🧸 Dziecko</span>
+          <span class="chip sel" style="--c:#F59E0B">🏗️ Budowa</span>
+          <span class="chip" style="--c:#10B981">🏠 Domowe sprawy</span>
+          <span class="chip" style="--c:#4F46E5">💻 Praca</span>
+          <span class="chip" style="--c:#8B5CF6">✨ Inne</span>
+        </div>
+        <div class="r2"><div><div class="fl">Dzień</div><div class="fi">03.12.2026</div></div><div><div class="fl">Godzina rozpoczęcia</div><div class="fi">16:30</div></div></div>
+        <div class="r2"><div><div class="fl">Godziny</div><div class="fi">1</div></div><div><div class="fl">Minuty</div><div class="fi">40</div></div></div>
+        <div class="fl">Notatka</div><div class="fi">Odbiór materiałów</div>
+        <div class="pbtn">Zapisz wpis</div>
+        <div class="del">Usuń wpis</div>
+      </div>
+    </div>
+    <div class="cap"><b>Ręczny wpis i edycja</b> (#23, #22). Kafelki kategorii zawijają się w kilka rzędów. Nowy wpis zaczyna się godzinę temu, zaokrąglone do 5 min, i trwa 1 h. „Usuń wpis” widać tylko przy edycji.</div>
+  </div>
+
+  <!-- 5. Statystyki -->
+  <div>
+    <div class="ph">
+      <div class="segw"><span>Dzisiaj</span><span>Tydzień</span><span class="on">Miesiąc</span><span>Rok</span></div>
+      <div class="modes"><span class="on">Kalendarzowo</span><span>Ostatnie 30 dni</span></div>
+      <div class="per"><span>‹</span><span>listopad 2026</span><span>›</span></div>
+      <div class="tiles"><div class="tl"><div>Średnio dziennie · 🏗️</div><b>1h 12m</b></div><div class="tl"><div>vs październik · 🏗️</div><b>▲ +4h 10m (13%)</b></div></div>
+      <div class="card">
+        <div class="dw">
+          <svg width="96" height="96" viewBox="0 0 128 128">
+            <circle cx="64" cy="64" r="48" fill="none" stroke="#ECEEF6" stroke-width="16"/>
+            <circle cx="64" cy="64" r="48" fill="none" stroke="#EC4899" stroke-opacity=".25" stroke-width="16" stroke-dasharray="90 211.6" transform="rotate(-90 64 64)"/>
+            <circle cx="64" cy="64" r="48" fill="none" stroke="#F59E0B" stroke-width="18" stroke-dasharray="110 191.6" stroke-dashoffset="-90" transform="rotate(-90 64 64)"/>
+            <circle cx="64" cy="64" r="48" fill="none" stroke="#4F46E5" stroke-opacity=".25" stroke-width="16" stroke-dasharray="101.6 200" stroke-dashoffset="-200" transform="rotate(-90 64 64)"/>
+            <text x="64" y="62" text-anchor="middle" font-size="15" font-weight="800" fill="#181B24">36h</text>
+            <text x="64" y="80" text-anchor="middle" font-size="11" fill="#5E6475">Budowa</text>
+          </svg>
+          <div class="lg">
+            <div class="lr"><span><span class="dot" style="background:#EC4899"></span>Dziecko</span><span>30h</span></div>
+            <div class="lr sel"><span><span class="dot" style="background:#F59E0B"></span>Budowa</span><span>36h</span></div>
+            <div class="lr"><span><span class="dot" style="background:#4F46E5"></span>Praca</span><span>33h</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:7px"><div style="font-weight:700;font-size:11px">Rozkład · 🏗️ Budowa</div><div style="height:46px;display:flex;align-items:flex-end;gap:6px;margin-top:6px"><i style="flex:1;height:60%;background:#F59E0B;border-radius:3px"></i><i style="flex:1;height:85%;background:#F59E0B;border-radius:3px"></i><i style="flex:1;height:40%;background:#F59E0B;border-radius:3px"></i><i style="flex:1;height:70%;background:#F59E0B;border-radius:3px"></i><i style="flex:1;height:20%;background:#F59E0B;border-radius:3px"></i></div></div>
+      <div class="nav"><span>⏱️ Licznik</span><span class="on">📊 Statystyki</span><span>🗂️ Historia</span></div>
+    </div>
+    <div class="cap"><b>Statystyki</b> (#25, #26). Przeglądanie listopada z włączonym filtrem „Budowa”, ustawionym dotknięciem wiersza legendy. Na dzisiejszym okresie strzałka „›” jest wyszarzona.</div>
+  </div>
+</div>
+
+<div class="note">
+  <b>Moje propozycje, nie z issue:</b>
+  <ol>
+    <li>Przycisk trybu „Ten miesiąc” zmienia nazwę na <b>„Kalendarzowo”</b>, bo po cofnięciu się do listopada „Ten miesiąc” byłoby nieprawdą. Nazwę okresu pokazuje wiersz ze strzałkami. W bieżącym okresie wiersz pokazuje np. „grudzień 2026”, a w „Dzisiaj” pokazuje „Dzisiaj”, „Wczoraj” albo datę, jak w Historii.</li>
+    <li>Przy włączonym filtrze ikona kategorii pojawia się na kafelkach i w tytule „Rozkład”. Bez rzędu przycisków filtra to jedyny ślad, że filtr działa, gdy legenda jest poza ekranem.</li>
+    <li>Kafelki kategorii w formularzu wpisu zawijają się w kilka rzędów, bez przewijania w bok, żeby przy 8 lub więcej kategoriach żadna się nie chowała.</li>
+  </ol>
+</div>
