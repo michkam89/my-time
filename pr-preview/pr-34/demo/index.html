@@ -662,6 +662,13 @@
     }
 
     /* Modal */
+    .mrow { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 2px; min-height:48px; border-bottom:1px solid var(--border); font-size:14px; }
+    .mrow:last-child { border-bottom:none; }
+    button.mrow { width:100%; background:none; border-left:0; border-right:0; border-top:0; color:inherit; font:inherit; font-size:14px; text-align:left; cursor:pointer; }
+    .seg { display:flex; background:var(--surface-variant); border-radius:10px; padding:2px; flex-shrink:0; }
+    .seg button { border:0; background:none; color:var(--on-surface-muted); font:inherit; font-size:12px; padding:5px 8px; min-height:40px; border-radius:8px; cursor:pointer; }
+    .seg button[aria-pressed="true"] { background:var(--surface); color:var(--on-surface); font-weight:700; box-shadow:0 1px 2px #0002; }
+    .lbtn { border:1px solid var(--border); background:none; color:var(--on-surface); border-radius:9px; padding:5px 9px; min-height:40px; font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -710,10 +717,7 @@
       <div class="app-subtitle" id="todayDateLabel">Dzisiaj</div>
     </div>
     <div class="header-actions">
-      <button class="icon-btn" id="installBtn" title="Zainstaluj na ekranie głównym" aria-label="Zainstaluj na ekranie głównym" style="display:none;">📲</button>
-      <button class="icon-btn" id="categoriesBtn" title="Kategorie" aria-label="Kategorie">⚙️</button>
-      <button class="icon-btn" id="exportBtn" title="Eksportuj kopię JSON" aria-label="Eksportuj kopię JSON">💾</button>
-      <button class="icon-btn" id="themeBtn" title="Zmień motyw" aria-label="Zmień motyw">🌓</button>
+      <button class="icon-btn" id="menuBtn" aria-label="Menu">⋯</button>
     </div>
   </header>
 
@@ -800,6 +804,24 @@
   </nav>
 
   <!-- Manual / Edit Modal -->
+  <div class="modal-backdrop" id="menuModal">
+    <div class="modal-sheet">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3>Menu</h3>
+        <button class="mini-btn" id="closeMenuBtn" aria-label="Zamknij">✕</button>
+      </div>
+      <input type="file" id="importFile" hidden>
+      <button class="mrow" id="menuCategoriesBtn"><span>🏷️ Kategorie</span><span style="color:var(--on-surface-muted)">›</span></button>
+      <div class="mrow"><span>🌓 Motyw</span><span class="seg" id="themeSeg">
+        <button data-theme-choice="system">Systemowy</button><button data-theme-choice="light">Jasny</button><button data-theme-choice="dark">Ciemny</button>
+      </span></div>
+      <div class="mrow"><span>💾 Kopia zapasowa</span><span style="display:flex;gap:5px">
+        <button class="lbtn" id="exportBtnMenu">Eksportuj</button><button class="lbtn" id="importBtnMenu">Importuj</button>
+      </span></div>
+      <button class="mrow" id="installRow" style="display:none;"><span>📲 Zainstaluj na ekranie głównym</span><span style="color:var(--on-surface-muted)">›</span></button>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="categoriesModal">
     <div class="modal-sheet">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
@@ -943,6 +965,103 @@
       return known.concat(unknown);
     }
     // </categories-core>
+
+    // <backup-core>
+    // Czyste funkcje kopii zapasowej (bez DOM); testy: tests/backup.test.mjs
+    // Wymaga categories-core (DEFAULT_CATEGORIES, loadCategories)
+    const SAFE_ID = /^[A-Za-z0-9_-]+$/;
+    const sid = v => typeof v === 'string' && SAFE_ID.test(v);
+
+    // Tekst pliku → {entries, categories|null} albo {error}; waliduje pola trafiające do HTML/atrybutów
+    function parseBackup(text) {
+      let data;
+      try { data = JSON.parse(text); } catch { return { error: 'To nie jest plik JSON.' }; }
+      const obj = data && typeof data === 'object' && !Array.isArray(data);
+      const rawEntries = Array.isArray(data) ? data : obj ? data.entries : null;
+      const rawCats = obj && data.categories != null ? data.categories : null;
+      if (!Array.isArray(rawEntries) || (rawCats !== null && !Array.isArray(rawCats))) return { error: 'To nie jest kopia Mój Czas.' };
+
+      const num = v => typeof v === 'number' && Number.isFinite(v);
+      const str = v => typeof v === 'string' && v !== '';
+      const entryRules = {
+        id: sid, category: sid, date: v => /^\d{4}-\d{2}-\d{2}$/.test(v),
+        startTs: num, durationSec: v => num(v) && v > 0
+      };
+      const catRules = { id: sid, name: str, icon: str, color: v => /^#[0-9A-Fa-f]{6}$/.test(v) };
+      const check = (item, rules) => {
+        const o = item && typeof item === 'object' ? item : {};
+        for (const [k, ok] of Object.entries(rules)) {
+          if (o[k] === undefined) return 'brak pola ' + k;
+          if (typeof o[k] !== 'string' && typeof o[k] !== 'number' || !ok(o[k])) return 'złe pole ' + k;
+        }
+        return null;
+      };
+
+      const entries = [];
+      for (let i = 0; i < rawEntries.length; i++) {
+        const e = rawEntries[i];
+        const err = check(e, entryRules);
+        if (err) return { error: `Wpis nr ${i + 1}: ${err}` };
+        if (e.note !== undefined && typeof e.note !== 'string') return { error: `Wpis nr ${i + 1}: złe pole note` };
+        entries.push({ id: e.id, category: e.category, date: e.date, startTs: e.startTs, durationSec: e.durationSec, note: e.note || '' });
+      }
+      let categories = null;
+      if (rawCats) {
+        categories = [];
+        for (let i = 0; i < rawCats.length; i++) {
+          const c = rawCats[i];
+          const err = check(c, catRules);
+          if (err) return { error: `Kategoria nr ${i + 1}: ${err}` };
+          if (c.archived !== undefined && typeof c.archived !== 'boolean') return { error: `Kategoria nr ${i + 1}: złe pole archived` };
+          categories.push(c.archived === undefined
+            ? { id: c.id, name: c.name, icon: c.icon, color: c.color }
+            : { id: c.id, name: c.name, icon: c.icon, color: c.color, archived: c.archived });
+        }
+      }
+      return { entries, categories };
+    }
+
+    // Aplikacja bez śladu użycia: brak wpisów i sesji, kategorie domyślne
+    function isPristine(entries, categories, activeSession) {
+      return !entries.length && !activeSession && JSON.stringify(categories) === JSON.stringify(DEFAULT_CATEGORIES);
+    }
+
+    function uniqueById(list) {
+      const seen = new Set();
+      return list.filter(x => !seen.has(x.id) && seen.add(x.id));
+    }
+
+    // Dodaje tylko nowe id (lokalne wygrywa); nietknięta aplikacja bierze kategorie z pliku; bez mutacji wejść
+    function mergeBackup(local, backup) {
+      const fileCats = backup.categories ? uniqueById(backup.categories) : null;
+      const pristine = isPristine(local.entries, local.categories, local.activeSession);
+      let categories;
+      if (pristine && fileCats) categories = loadCategories(JSON.stringify(fileCats));
+      else categories = local.categories.concat((fileCats || []).filter(c => !local.categories.some(l => l.id === c.id)));
+      const have = new Set(local.entries.map(e => e.id));
+      const added = uniqueById(backup.entries).filter(e => !have.has(e.id));
+      const entries = local.entries.concat(added);
+      // Wpis wskazujący brakującą domyślną kategorię → jej zarchiwizowana kopia
+      for (const d of DEFAULT_CATEGORIES) {
+        if (entries.some(e => e.category === d.id) && !categories.some(c => c.id === d.id)) categories = categories.concat({ ...d, archived: true });
+      }
+      const localIds = new Set(local.categories.map(c => c.id));
+      return { entries, categories, addedEntries: added.length, addedCategories: categories.filter(c => !localIds.has(c.id)).length };
+    }
+
+    // Polska odmiana: 1 → one, 2–4 (poza 12–14) → few, reszta → many
+    function plural(n, one, few, many) {
+      if (n === 1) return one;
+      return n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
+    }
+
+    function importSummary(addedEntries, addedCategories) {
+      const parts = [];
+      if (addedEntries) parts.push(`${addedEntries} ${plural(addedEntries, 'wpis', 'wpisy', 'wpisów')}`);
+      if (addedCategories) parts.push(`${addedCategories} ${plural(addedCategories, 'kategorię', 'kategorie', 'kategorii')}`);
+      return parts.length ? `Dodać ${parts.join(' i ')}?` : null;
+    }
+    // </backup-core>
 
     const STORAGE_KEY = 'moj_czas_entries_v1';
     const ACTIVE_KEY = 'moj_czas_active_v1';
@@ -1517,6 +1636,13 @@
       if (history.state && history.state.sheet) history.back(); else closeSheets();
     }
 
+    // Menu → inny arkusz bez nowego wpisu historii: „wstecz” zamyka wszystko jednym krokiem
+    function switchSheet(toId) {
+      closeSheets();
+      document.getElementById(toId).classList.add('open');
+      history.replaceState({ sheet: toId }, '');
+    }
+
     function fillCategorySelect(selectedId) {
       const opts = activeCategories(categories);
       if (!opts.some(c => c.id === selectedId)) opts.push(catById(categories, selectedId));
@@ -1639,21 +1765,67 @@
     document.getElementById('appVersion').textContent = DEMO ? 'Wersja demo' : `Wersja ${APP_VERSION}`;
     document.getElementById('todayDateLabel').textContent = new Date().toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' });
 
-    const savedTheme = store.getItem(THEME_KEY) || 'light';
-    document.documentElement.setAttribute('data-theme', savedTheme);
-    document.getElementById('themeBtn').onclick = () => {
-      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
-      store.setItem(THEME_KEY, next);
-    };
+    const darkMq = matchMedia('(prefers-color-scheme: dark)');
+    function applyTheme() {
+      const choice = store.getItem(THEME_KEY);
+      const dark = choice === 'dark' || (choice !== 'light' && darkMq.matches);
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      document.querySelector('meta[name=theme-color]').setAttribute('content', dark ? '#0E1117' : '#F6F7FB');
+      const active = choice === 'light' || choice === 'dark' ? choice : 'system';
+      document.querySelectorAll('[data-theme-choice]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeChoice === active)));
+    }
+    function setTheme(choice) {
+      store.setItem(THEME_KEY, choice);
+      applyTheme();
+    }
+    darkMq.addEventListener('change', applyTheme);
+    document.querySelectorAll('[data-theme-choice]').forEach(b => { b.onclick = () => setTheme(b.dataset.themeChoice); });
+    applyTheme();
+    document.getElementById('menuBtn').onclick = () => openSheet('menuModal');
+    document.getElementById('closeMenuBtn').onclick = closeSheet;
 
-    document.getElementById('exportBtn').onclick = () => {
-      const blob = new Blob([JSON.stringify({ entries, categories }, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
+    async function exportBackup() {
+      const name = `moj-czas-backup-${localDateStr()}.json`;
+      const json = JSON.stringify({ entries, categories }, null, 2);
+      const plugins = window.Capacitor && window.Capacitor.Plugins;
+      if (plugins && plugins.Filesystem && plugins.Share) {
+        try {
+          const { uri } = await plugins.Filesystem.writeFile({ path: name, data: json, directory: 'CACHE', encoding: 'utf8' });
+          await plugins.Share.share({ title: name, files: [uri] });
+        } catch (e) {
+          if (!/canceled/i.test(e && e.message || '')) alert('Nie udało się zapisać kopii: ' + (e && e.message));
+        }
+        return;
+      }
+      const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
       const a = document.createElement('a');
       a.href = url;
-      a.download = `moj-czas-backup-${localDateStr()}.json`;
+      a.download = name;
       a.click();
+    }
+
+    async function importBackup(file) {
+      const parsed = parseBackup(await file.text());
+      if (parsed.error) { alert(parsed.error); return; }
+      const merged = mergeBackup({ entries, categories, activeSession }, parsed);
+      const summary = importSummary(merged.addedEntries, merged.addedCategories);
+      if (!summary) { alert('Nic nowego do dodania.'); return; }
+      if (!confirm(summary)) return;
+      entries = merged.entries;
+      categories = merged.categories;
+      saveAll();
+      saveCategories();
+      if (!categories.some(c => c.id === statsFilter)) statsFilter = 'all';
+      renderAll();
+    }
+
+    const importFile = document.getElementById('importFile');
+    document.getElementById('exportBtnMenu').onclick = exportBackup;
+    document.getElementById('importBtnMenu').onclick = () => { closeSheet(); importFile.click(); };
+    importFile.onchange = async () => {
+      const file = importFile.files[0];
+      importFile.value = '';
+      if (file) await importBackup(file);
     };
 
     // Notatka trwającej sesji przeżywa zamknięcie aplikacji
@@ -1671,9 +1843,9 @@
     document.getElementById('openManualBtn').onclick = openManualModal;
     document.getElementById('closeModalBtn').onclick = closeSheet;
     document.getElementById('saveEntryBtn').onclick = saveModalEntry;
-    document.getElementById('categoriesBtn').onclick = () => {
+    document.getElementById('menuCategoriesBtn').onclick = () => {
       renderCategoryList();
-      openSheet('categoriesModal');
+      switchSheet('categoriesModal');
     };
     document.getElementById('closeCategoriesBtn').onclick = closeSheet;
     window.addEventListener('popstate', closeSheets);
@@ -1741,7 +1913,7 @@
       e.preventDefault();
       if (DEMO) return;
       deferredPrompt = e;
-      const btn = document.getElementById('installBtn');
+      const btn = document.getElementById('installRow');
       btn.style.display = 'flex';
       btn.onclick = async () => {
         if (!deferredPrompt) return;
