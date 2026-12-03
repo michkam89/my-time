@@ -41,6 +41,8 @@ test('parseBackup: błędy wpisów', () => {
   bad({ durationSec: 0 }, 'durationSec');
   bad({ id: "x');alert(1)//" }, 'id');
   bad({ category: 'a b' }, 'category');
+  bad({ id: 5 }, 'id');
+  bad({ category: 5 }, 'category');
   bad({ date: '2026-1-5' }, 'date');
   bad({ startTs: 'x' }, 'startTs');
   bad({ note: 5 }, 'note');
@@ -50,6 +52,7 @@ test('parseBackup: błędy kategorii', () => {
   assert.deepEqual(run({ color: 'red" onclick="x' }), { error: 'Kategoria nr 1: złe pole color' });
   assert.deepEqual(run({ archived: 'yes' }), { error: 'Kategoria nr 1: złe pole archived' });
   assert.deepEqual(run({ name: '' }), { error: 'Kategoria nr 1: złe pole name' });
+  assert.deepEqual(run({ id: 7 }), { error: 'Kategoria nr 1: złe pole id' });
   assert.deepEqual(run({ id: 'a"b' }), { error: 'Kategoria nr 1: złe pole id' });
 });
 
