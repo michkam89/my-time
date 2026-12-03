@@ -141,8 +141,20 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 8px;
     }
+    .timer-body {
+      display: grid;
+      grid-template-rows: 1fr;
+      transition: grid-template-rows 0.25s ease;
+    }
+    .timer-body-inner { min-height: 0; overflow: hidden; padding-top: 8px; }
+    .timer-card.collapsed { padding: 10px 12px; border-radius: 14px; }
+    .timer-card.collapsed .timer-body { grid-template-rows: 0fr; }
+    .timer-card.collapsed .timer-body-inner { padding-top: 0; }
+    .timer-card.collapsed .status-pill { background: none; padding: 0; color: var(--on-surface-muted); font-weight: 400; font-size: 14px; }
+    .timer-card.collapsed .pulse-dot { display: none; }
+    .timer-card.collapsed #todayTotalBadge { font-size: 14px !important; font-weight: 700; color: var(--on-surface) !important; white-space: nowrap; }
+    @media (prefers-reduced-motion: reduce) { .timer-body { transition: none; } }
     .status-pill {
       display: inline-flex;
       align-items: center;
@@ -724,22 +736,21 @@
   <main>
     <!-- TAB 1: TIMER -->
     <section id="tab-timer" class="tab-view active">
-      <div class="timer-card" id="timerCard">
+      <div class="timer-card collapsed" id="timerCard">
         <div class="timer-top">
-          <span class="status-pill"><span class="pulse-dot"></span><span id="activeCatLabel">Brak aktywnej sesji</span></span>
+          <span class="status-pill"><span class="pulse-dot"></span><span id="activeCatLabel">Dotknij kategorię, żeby zacząć mierzyć</span></span>
           <span style="font-size:12px;color:var(--on-surface-muted);" id="todayTotalBadge">Dzisiaj: 0m</span>
         </div>
+        <div class="timer-body" id="timerBody" inert><div class="timer-body-inner">
         <div class="timer-display" id="timerDisplay">00:00:00</div>
         <input type="text" class="note-input" id="sessionNote" placeholder="Dodaj krótką notatkę (opcjonalnie)..." />
         <div class="timer-controls">
           <button class="btn btn-secondary" id="pauseResumeBtn" disabled>⏸ Pauza</button>
           <button class="btn btn-primary" id="stopSaveBtn" disabled>⏹ Zakończ i zapisz</button>
         </div>
+        </div></div>
       </div>
 
-      <div class="section-header">
-        <span>Wybierz aktywność (dotknij, aby mierzyć)</span>
-      </div>
       <div class="cat-grid" id="categoryGrid"></div>
     </section>
 
@@ -1392,11 +1403,14 @@
       const display = document.getElementById('timerDisplay');
       const pauseBtn = document.getElementById('pauseResumeBtn');
       const stopBtn = document.getElementById('stopSaveBtn');
+      const body = document.getElementById('timerBody');
 
       if (!activeSession) {
         card.classList.remove('running', 'in-session');
+        card.classList.add('collapsed');
+        body.inert = true;
         card.style.removeProperty('--active-color');
-        label.textContent = 'Brak aktywnej sesji';
+        label.textContent = 'Dotknij kategorię, żeby zacząć mierzyć';
         display.textContent = '00:00:00';
         pauseBtn.disabled = true;
         stopBtn.disabled = true;
@@ -1407,6 +1421,8 @@
       const cat = catById(categories, activeSession.category);
       card.style.setProperty('--active-color', cat.color);
       card.classList.add('in-session');
+      card.classList.remove('collapsed');
+      body.inert = false;
       card.classList.toggle('running', !activeSession.paused);
       label.textContent = `${cat.icon} ${cat.name}${activeSession.paused ? ' (Wstrzymano)' : ''}`;
       display.textContent = fmtHMS(getActiveElapsedSec());
