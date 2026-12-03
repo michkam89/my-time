@@ -1,5 +1,5 @@
 // Testy czystych funkcji statystyk z bloku stats-core w app/index.html.
-// Uruchamiać: TZ=Europe/Warsaw node --test tests/
+// Uruchamiać: TZ=Europe/Warsaw node --test tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -85,14 +85,16 @@ test('prevWindow calendar: ten sam fragment okresu wcześniej', () => {
   const y = prevWindow('year', 'calendar', now);
   assert.equal(iso(y.start), '2025-01-01 00:00'); assert.equal(iso(y.end), '2025-12-03 14:20');
 });
-test('prevWindow rolling: o długość okna, bez dziur', () => {
+test('prevWindow rolling: przesunięte o długość okna, koniec = przesunięte teraz', () => {
   const now = d('2026-12-03T14:20');
-  for (const r of ['today', 'week', 'month', 'year']) {
-    const cur = statsWindow(r, 'rolling', now), p = prevWindow(r, 'rolling', now);
-    assert.equal(+p.end, +cur.start, r);
-  }
-  assert.equal(iso(prevWindow('month', 'rolling', now).start), '2026-10-05 00:00');
-  assert.equal(iso(prevWindow('year', 'rolling', now).start), '2025-01-01 00:00');
+  const w = prevWindow('week', 'rolling', now);
+  assert.equal(iso(w.start), '2026-11-20 00:00'); assert.equal(iso(w.end), '2026-11-26 14:20');
+  const t = prevWindow('today', 'rolling', now);
+  assert.equal(iso(t.start), '2026-12-01 15:00'); assert.equal(iso(t.end), '2026-12-02 14:20');
+  const m = prevWindow('month', 'rolling', now);
+  assert.equal(iso(m.start), '2026-10-05 00:00'); assert.equal(iso(m.end), '2026-11-03 14:20');
+  const y = prevWindow('year', 'rolling', now);
+  assert.equal(iso(y.start), '2025-01-01 00:00'); assert.equal(iso(y.end), '2025-12-03 14:20');
 });
 
 const E = (cat, ts, min) => ({ id: ts, category: cat, date: ts.slice(0, 10), startTs: +d(ts), durationSec: min * 60, note: '' });

@@ -860,11 +860,10 @@
 
     function prevWindow(range, mode, now) {
       const { start } = statsWindow(range, mode, now);
-      if (mode === 'rolling') {
-        const back = { today: a => addHours(a, -24), week: a => addDays(a, -7), month: a => addDays(a, -30), year: a => addMonths(a, -12) }[range];
-        return { start: back(start), end: start };
-      }
-      const back = { today: a => addDays(a, -1), week: a => addDays(a, -7), month: a => addMonths(a, -1), year: a => addMonths(a, -12) }[range];
+      // Kalendarzowo: o jednostkę kalendarzową; kroczący: o długość okna. Koniec = przesunięte „teraz”, więc oba okresy są równej długości.
+      const back = mode === 'rolling'
+        ? { today: a => addHours(a, -24), week: a => addDays(a, -7), month: a => addDays(a, -30), year: a => addMonths(a, -12) }[range]
+        : { today: a => addDays(a, -1), week: a => addDays(a, -7), month: a => addMonths(a, -1), year: a => addMonths(a, -12) }[range];
       return { start: back(start), end: back(now) };
     }
 
