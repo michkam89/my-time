@@ -307,12 +307,51 @@
     /* Stats */
     .segmented {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: repeat(4, 1fr);
       background: var(--surface-variant);
       padding: 4px;
       border-radius: 14px;
+      margin-bottom: 8px;
+    }
+    .mode-switch {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
       margin-bottom: 14px;
     }
+    .mode-btn {
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--on-surface-muted);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .mode-btn.active {
+      background: var(--surface);
+      color: var(--on-surface);
+      border-color: var(--primary);
+    }
+    .tiles {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 10px 12px;
+      box-shadow: var(--shadow);
+    }
+    .tile.wide { grid-column: 1 / -1; }
+    .tile-label { font-size: 11.5px; color: var(--on-surface-muted); }
+    .tile-value { font-size: 18px; font-weight: 800; margin-top: 2px; }
+    .tile.wide .tile-value { font-size: 14px; color: var(--on-surface-muted); }
+    .trend { display: block; font-size: 11px; font-weight: 600; color: var(--on-surface-muted); text-align: right; }
     .seg-btn {
       border: none;
       background: transparent;
@@ -356,8 +395,10 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 13px;
+      gap: 8px;
+      font-size: 12.5px;
     }
+    .legend-row strong { white-space: nowrap; }
     .legend-left {
       display: flex;
       align-items: center;
@@ -392,6 +433,7 @@
       color: #fff;
       border-color: var(--primary);
     }
+    .bar-chart.dense, .bar-labels.dense { gap: 3px; }
     .bar-chart {
       display: flex;
       align-items: flex-end;
@@ -613,8 +655,15 @@
     <section id="tab-stats" class="tab-view">
       <div class="segmented">
         <button class="seg-btn active" data-range="today">Dzisiaj</button>
-        <button class="seg-btn" data-range="week">Ostatnie 7 dni</button>
+        <button class="seg-btn" data-range="week">Tydzień</button>
+        <button class="seg-btn" data-range="month">Miesiąc</button>
+        <button class="seg-btn" data-range="year">Rok</button>
       </div>
+      <div class="mode-switch" id="modeSwitch">
+        <button class="mode-btn active" data-mode="calendar"></button>
+        <button class="mode-btn" data-mode="rolling"></button>
+      </div>
+      <div class="tiles" id="statTiles"></div>
 
       <div class="card">
         <div class="card-title" id="donutTitle">Podsumowanie kategorii</div>
@@ -852,6 +901,7 @@
     let entries = JSON.parse(store.getItem(STORAGE_KEY) || 'null');
     let activeSession = JSON.parse(store.getItem(ACTIVE_KEY) || 'null');
     let statsRange = 'today';
+    let statsMode = 'calendar';
     let statsFilter = 'all';
     let selectedBarIdx = null;
 
@@ -1037,23 +1087,47 @@
       }).join('');
     }
 
+    const MODE_LABELS = {
+      today: ['Od północy', 'Ostatnie 24 h'],
+      week: ['Ten tydzień', 'Ostatnie 7 dni'],
+      month: ['Ten miesiąc', 'Ostatnie 30 dni'],
+      year: ['Ten rok', 'Ostatnie 12 mies.']
+    };
+    const PREV_LABELS = {
+      today: ['wczoraj o tej porze', 'poprzednie 24 h'],
+      week: ['ten sam czas tydzień temu', 'poprzednie 7 dni'],
+      month: ['ten sam czas miesiąc temu', 'poprzednie 30 dni'],
+      year: ['ten sam czas rok temu', 'poprzednie 12 mies.']
+    };
+    const sumOf = o => Object.values(o).reduce((a, b) => a + b, 0);
+
     function renderStats() {
-      const today = localDateStr();
       const now = new Date();
-      const sevenDays = [];
-      for (let i = 6; i >= 0; i--) {
-        const d = new Date(now);
-        d.setDate(now.getDate() - i);
-        sevenDays.push(localDateStr(d));
+      const modeIdx = statsMode === 'rolling' ? 1 : 0;
+      const win = statsWindow(statsRange, statsMode, now);
+      const prev = prevWindow(statsRange, statsMode, now);
+      const catTotals = sumByCat(entries, win.start, win.end, now);
+      const prevTotals = sumByCat(entries, prev.start, prev.end, now);
+      const totalSec = sumOf(catTotals);
+      const filtered = statsFilter === 'all' ? entries : entries.filter(e => e.category === statsFilter);
+      const pick = o => statsFilter === 'all' ? sumOf(o) : (o[statsFilter] || 0);
+
+      document.querySelectorAll('.mode-btn').forEach((b, i) => {
+        b.textContent = MODE_LABELS[statsRange][i];
+        b.classList.toggle('active', i === modeIdx);
+      });
+
+      // Kafelki (z filtrem kategorii)
+      const cur = pick(catTotals), before = pick(prevTotals);
+      const filterCat = CATEGORIES.find(c => c.id === statsFilter);
+      const tiles = [`<div class="tile"><div class="tile-label">Łącznie${filterCat ? ` · ${filterCat.icon} ${filterCat.name}` : ''}</div><div class="tile-value">${fmtDuration(cur)}</div></div>`];
+      if (statsRange !== 'today') {
+        tiles.push(`<div class="tile"><div class="tile-label">Średnio dziennie</div><div class="tile-value">${fmtDuration(cur / daysStarted(win.start, now))}</div></div>`);
       }
+      tiles.push(`<div class="tile wide"><div class="tile-label">vs ${PREV_LABELS[statsRange][modeIdx]}</div><div class="tile-value">${fmtDelta(cur, before)}</div></div>`);
+      document.getElementById('statTiles').innerHTML = tiles.join('');
 
-      const relevant = entries.filter(e => statsRange === 'today' ? e.date === today : sevenDays.includes(e.date));
-      const catTotals = {};
-      CATEGORIES.forEach(c => catTotals[c.id] = 0);
-      relevant.forEach(e => catTotals[e.category] = (catTotals[e.category] || 0) + e.durationSec);
-      const totalSec = Object.values(catTotals).reduce((a, b) => a + b, 0);
-
-      // Donut SVG
+      // Donut SVG (wszystkie kategorie)
       const svg = document.getElementById('donutSvg');
       const r = 48, cx = 64, cy = 64, circ = 2 * Math.PI * r;
       let offset = 0;
@@ -1072,12 +1146,14 @@
       svg.innerHTML = circles;
 
       document.getElementById('donutLegend').innerHTML = CATEGORIES.map(cat => {
-        const sec = catTotals[cat.id];
+        const sec = catTotals[cat.id] || 0;
         const pct = totalSec > 0 ? Math.round((sec / totalSec) * 100) : 0;
+        const diff = sec - (prevTotals[cat.id] || 0);
+        const trend = Math.abs(diff) < 60 ? '' : `${diff > 0 ? '▲' : '▼'} ${fmtDuration(Math.abs(diff))}`;
         return `
           <div class="legend-row">
             <div class="legend-left"><span class="dot" style="background:${cat.color}"></span><span>${cat.name}</span></div>
-            <strong>${fmtDuration(sec)} (${pct}%)</strong>
+            <div><strong>${fmtDuration(sec)} (${pct}%)</strong><span class="trend">${trend}</span></div>
           </div>
         `;
       }).join('');
@@ -1088,44 +1164,14 @@
         .join('');
       document.getElementById('filterPills').innerHTML = pillsHtml;
 
-      // Time distribution buckets
-      let buckets = [];
-      if (statsRange === 'today') {
-        document.getElementById('distTitle').textContent = 'Rozkład godzinowy (Dzisiaj)';
-        const slots = [
-          { label: '06-09', minH: 6, maxH: 9 },
-          { label: '09-12', minH: 9, maxH: 12 },
-          { label: '12-15', minH: 12, maxH: 15 },
-          { label: '15-18', minH: 15, maxH: 18 },
-          { label: '18-21', minH: 18, maxH: 21 },
-          { label: '21-24', minH: 21, maxH: 24 }
-        ];
-        buckets = slots.map(slot => {
-          const perCat = {};
-          CATEGORIES.forEach(c => perCat[c.id] = 0);
-          relevant.forEach(e => {
-            if (statsFilter !== 'all' && e.category !== statsFilter) return;
-            const h = new Date(e.startTs).getHours();
-            if (h >= slot.minH && h < slot.maxH) perCat[e.category] += e.durationSec;
-          });
-          return { label: slot.label, perCat };
-        });
-      } else {
-        document.getElementById('distTitle').textContent = 'Rozkład dzień po dniu (7 dni)';
-        const dayNames = ['Nd', 'Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb'];
-        buckets = sevenDays.map(dStr => {
-          const dt = new Date(dStr + 'T12:00:00');
-          const perCat = {};
-          CATEGORIES.forEach(c => perCat[c.id] = 0);
-          relevant.filter(e => e.date === dStr).forEach(e => {
-            if (statsFilter !== 'all' && e.category !== statsFilter) return;
-            perCat[e.category] += e.durationSec;
-          });
-          return { label: `${dayNames[dt.getDay()]} ${dStr.slice(8)}`, perCat };
-        });
-      }
+      // Słupki (z filtrem kategorii)
+      document.getElementById('distTitle').textContent = `Rozkład: ${MODE_LABELS[statsRange][modeIdx].toLowerCase()}`;
+      const buckets = win.buckets.map(b => ({ label: b.label, perCat: sumByCat(filtered, b.start, b.end, now) }));
+      const dense = buckets.length > 8;
+      document.getElementById('barChart').classList.toggle('dense', dense);
+      document.getElementById('barLabels').classList.toggle('dense', dense);
 
-      const maxBucketSec = Math.max(60, ...buckets.map(b => Object.values(b.perCat).reduce((a, c) => a + c, 0)));
+      const maxBucketSec = Math.max(60, ...buckets.map(b => sumOf(b.perCat)));
       document.getElementById('barChart').innerHTML = buckets.map((b, i) => {
         const segs = CATEGORIES.map(cat => {
           const s = b.perCat[cat.id] || 0;
@@ -1144,12 +1190,14 @@
 
       if (selectedBarIdx !== null && buckets[selectedBarIdx]) {
         const b = buckets[selectedBarIdx];
-        const totalB = Object.values(b.perCat).reduce((a, c) => a + c, 0);
+        const totalB = sumOf(b.perCat);
         const topCatId = Object.keys(b.perCat).sort((a, x) => b.perCat[x] - b.perCat[a])[0];
         const topCat = CATEGORIES.find(c => c.id === topCatId);
         document.getElementById('barDetail').innerHTML = totalB > 0
           ? `<strong>${b.label}</strong>: łącznie <strong>${fmtDuration(totalB)}</strong> (najwięcej: ${topCat.icon} ${topCat.name} – ${fmtDuration(b.perCat[topCatId])})`
           : `<strong>${b.label}</strong>: brak zapisanego czasu.`;
+      } else {
+        document.getElementById('barDetail').textContent = 'Dotknij słupek na wykresie, aby zobaczyć szczegóły.';
       }
     }
 
@@ -1308,6 +1356,14 @@
         document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         statsRange = btn.dataset.range;
+        selectedBarIdx = null;
+        renderStats();
+      };
+    });
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.onclick = () => {
+        statsMode = btn.dataset.mode;
         selectedBarIdx = null;
         renderStats();
       };
