@@ -36,6 +36,12 @@ jobs:
         with:
           node-version: 22
 
+      # Czerwone testy = brak wydania
+      - name: Tests
+        run: node --test tests/*.test.mjs
+        env:
+          TZ: Europe/Warsaw
+
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'

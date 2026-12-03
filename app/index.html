@@ -714,6 +714,112 @@
     const ACTIVE_KEY = 'moj_czas_active_v1';
     const THEME_KEY = 'moj_czas_theme_v1';
 
+    // <stats-core>
+    // Czyste funkcje statystyk (bez DOM); testy: tests/stats.test.mjs
+    const MONTHS_SHORT = ['Sty', 'Lut', 'Mar', 'Kwi', 'Maj', 'Cze', 'Lip', 'Sie', 'Wrz', 'Paź', 'Lis', 'Gru'];
+    const DAY_NAMES = ['Nd', 'Pn', 'Wt', 'Śr', 'Cz', 'Pt', 'Sb'];
+
+    function fmtDuration(sec) {
+      sec = Math.max(0, Math.floor(sec));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      if (h > 0) return `${h}h ${m}m`;
+      return `${m}m`;
+    }
+
+    function addMonths(date, n) {
+      const r = new Date(date);
+      r.setDate(1);
+      r.setMonth(r.getMonth() + n);
+      const last = new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate();
+      r.setDate(Math.min(date.getDate(), last));
+      return r;
+    }
+
+    function addDays(date, n) {
+      const r = new Date(date);
+      r.setDate(r.getDate() + n);
+      return r;
+    }
+
+    function addHours(date, n) {
+      const r = new Date(date);
+      r.setHours(r.getHours() + n);
+      return r;
+    }
+
+    function startOfDay(date) {
+      return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    }
+
+    // Kolejne przedziały [a, a+step) od start do end
+    function splitBy(start, end, step, label) {
+      const out = [];
+      for (let a = start; a < end; a = step(a)) {
+        const b = step(a);
+        out.push({ label: label(a), start: a, end: b < end ? b : end });
+      }
+      return out;
+    }
+
+    // Tygodnie Pn–Nd przycięte do [start, end)
+    function weekBuckets(start, end) {
+      const out = [];
+      for (let a = start; a < end;) {
+        let b = addDays(a, 7 - (a.getDay() + 6) % 7);
+        if (b > end) b = end;
+        const last = addDays(b, -1);
+        const label = +a === +startOfDay(last) ? `${a.getDate()}`
+          : a.getMonth() === last.getMonth() ? `${a.getDate()}–${last.getDate()}`
+          : `${a.getDate()}.${a.getMonth() + 1}–${last.getDate()}.${last.getMonth() + 1}`;
+        out.push({ label, start: a, end: b });
+        a = b;
+      }
+      return out;
+    }
+
+    const hourLabel = a => String(a.getHours()).padStart(2, '0');
+    const dayLabel = a => `${DAY_NAMES[a.getDay()]} ${String(a.getDate()).padStart(2, '0')}`;
+    const monthLabel = a => MONTHS_SHORT[a.getMonth()];
+
+    function statsWindow(range, mode, now) {
+      const today = startOfDay(now);
+      const rolling = mode === 'rolling';
+      let start, end;
+      if (range === 'today') {
+        if (rolling) {
+          end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1);
+          start = addHours(end, -24);
+        } else { start = today; end = addDays(today, 1); }
+        return { start, end, buckets: splitBy(start, end, a => addHours(a, 3), hourLabel) };
+      }
+      if (range === 'week') {
+        if (rolling) { start = addDays(today, -6); end = addDays(today, 1); }
+        else { start = addDays(today, -((now.getDay() + 6) % 7)); end = addDays(start, 7); }
+        return { start, end, buckets: splitBy(start, end, a => addDays(a, 1), dayLabel) };
+      }
+      if (range === 'month') {
+        if (rolling) { start = addDays(today, -29); end = addDays(today, 1); }
+        else { start = new Date(now.getFullYear(), now.getMonth(), 1); end = addMonths(start, 1); }
+        return { start, end, buckets: weekBuckets(start, end) };
+      }
+      const thisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      if (rolling) { start = addMonths(thisMonth, -11); end = addMonths(thisMonth, 1); }
+      else { start = new Date(now.getFullYear(), 0, 1); end = addMonths(start, 12); }
+      return { start, end, buckets: splitBy(start, end, a => addMonths(a, 1), monthLabel) };
+    }
+
+    function prevWindow(range, mode, now) {
+      const { start } = statsWindow(range, mode, now);
+      if (mode === 'rolling') {
+        const back = { today: a => addHours(a, -24), week: a => addDays(a, -7), month: a => addDays(a, -30), year: a => addMonths(a, -12) }[range];
+        return { start: back(start), end: start };
+      }
+      const back = { today: a => addDays(a, -1), week: a => addDays(a, -7), month: a => addMonths(a, -1), year: a => addMonths(a, -12) }[range];
+      return { start: back(start), end: back(now) };
+    }
+    // </stats-core>
+
     // Wersja demo (GH Pages): dane tylko w pamięci, znikają po odświeżeniu
     const DEMO = false;
     const APP_VERSION = 'dev'; // CI podmienia na numer wydania
@@ -770,14 +876,6 @@
     function saveAll() {
       store.setItem(STORAGE_KEY, JSON.stringify(entries));
       store.setItem(ACTIVE_KEY, JSON.stringify(activeSession));
-    }
-
-    function fmtDuration(sec) {
-      sec = Math.max(0, Math.floor(sec));
-      const h = Math.floor(sec / 3600);
-      const m = Math.floor((sec % 3600) / 60);
-      if (h > 0) return `${h}h ${m}m`;
-      return `${m}m`;
     }
 
     function fmtHMS(sec) {
