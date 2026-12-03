@@ -1502,6 +1502,9 @@
     else document.getElementById('seedDemoBtn').onclick = () => {
       entries = generateDemoEntries();
       categories = loadCategories(null);
+      activeSession = null;
+      statsFilter = 'all';
+      document.getElementById('sessionNote').value = '';
       saveCategories();
       saveAll();
       renderAll();
