@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
+    paths-ignore:
+      - '**.md'
+      - 'site/**'
+      - '.github/workflows/pages.yml'
 
 permissions:
   contents: write
