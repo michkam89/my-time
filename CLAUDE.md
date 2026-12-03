@@ -3,7 +3,7 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## What this is
-"Mój Czas": an Android time tracker. All UI and docs are in Polish. It has no build tooling, no package.json, no tests and no linter. The whole app lives in `app/index.html` (inline CSS + JS), plus PWA files (`manifest.json`, `sw.js`, icons).
+"Mój Czas": an Android time tracker. All UI and docs are in Polish. It has no build tooling, no package.json and no linter. The only tests cover the pure stats functions in the `// <stats-core>` block of `app/index.html`: `TZ=Europe/Warsaw node --test tests/*.test.mjs` (Node 22+, no dependencies). The whole app lives in `app/index.html` (inline CSS + JS), plus PWA files (`manifest.json`, `sw.js`, icons).
 
 ## Local preview
 ```bash
@@ -15,13 +15,14 @@ The walkthrough screenshots in `site/img/` were captured with Playwright from `/
 
 ## Architecture: one source, three outputs
 On every push to `main`, `app/` is turned into:
-1. **APK** (`.github/workflows/build-apk.yml`). CI generates the Capacitor project from scratch (`npm init`, `cap init --web-dir=app`, `cap add android`). `android/` and `package.json` are never committed. CI computes the version as the highest existing release tag `v<SERIES>.<n>` plus 1 (`.0` if there is none). The version goes into the app, the APK `versionName` and the release tag. `versionCode` is `run_number`, so it always increases. CI then publishes a GitHub Release with `MojCzas.apk`. The stable download URL is `releases/latest/download/MojCzas.apk`. To start a new series, edit `SERIES:` in the workflow. Builds are serialized (`concurrency`). Only pushes touching `app/**` build an APK.
+1. **APK** (`.github/workflows/build-apk.yml`). CI generates the Capacitor project from scratch (`npm init`, `cap init --web-dir=app`, `cap add android`). `android/` and `package.json` are never committed. CI computes the version as the highest existing release tag `v<SERIES>.<n>` plus 1 (`.0` if there is none). The version goes into the app, the APK `versionName` and the release tag. `versionCode` is `run_number`, so it always increases. CI then publishes a GitHub Release with `MojCzas.apk`. The stable download URL is `releases/latest/download/MojCzas.apk`. To start a new series, edit `SERIES:` in the workflow. Builds are serialized (`concurrency`). The build runs the tests first; red tests mean no release. Only pushes touching `app/**` build an APK.
 2. **GitHub Pages**, served from the `gh-pages` branch. `.github/scripts/assemble-site.sh` builds `_site/`: `site/` (landing page with walkthrough) plus a copy of `app/` at `/demo` with `DEMO = true`. `pages.yml` publishes it to the branch root on push to `main`, keeping `pr-preview/`.
    - **PR previews** (`pr-preview.yml`): every PR gets `pr-preview/pr-<n>/` and a sticky comment with the link; it is removed when the PR closes.
+Tests (`.github/workflows/tests.yml`, check `tests`) run on every PR and on push to `main`; the check is required for merging.
 3. **PWA**: `sw.js` is network-first with a cache fallback for offline use.
 
 ## Load-bearing strings: CI seds them and fails via `grep -q` if they change
-- `const DEMO = false;` in `app/index.html`. With `DEMO` on, `store` is an in-memory shim instead of `localStorage`, sample data is seeded, the "Załaduj przykładowe 7 dni" button is shown, and no SW or install prompt is registered. The real app starts empty.
+- `const DEMO = false;` in `app/index.html`. With `DEMO` on, `store` is an in-memory shim instead of `localStorage`, sample data is seeded, the "Załaduj przykładowe dane" button is shown, and no SW or install prompt is registered. The real app starts empty.
 - `const APP_VERSION = 'dev';` in `app/index.html`
 - `versionCode N` / `versionName "..."` in the generated `android/app/build.gradle`
 

@@ -1,0 +1,116 @@
+// Testy czystych funkcji statystyk z bloku stats-core w app/index.html.
+// Uruchamiać: TZ=Europe/Warsaw node --test tests/*.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const html = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
+const core = html.match(/\/\/ <stats-core>([\s\S]*?)\/\/ <\/stats-core>/);
+if (!core) throw new Error('Brak bloku // <stats-core> … // </stats-core> w app/index.html');
+const { addMonths, statsWindow, prevWindow, sumByCat, daysStarted, fmtDelta } = new Function(
+  core[1] + `; return { addMonths, statsWindow, prevWindow,
+    sumByCat: typeof sumByCat !== 'undefined' ? sumByCat : undefined,
+    daysStarted: typeof daysStarted !== 'undefined' ? daysStarted : undefined,
+    fmtDelta: typeof fmtDelta !== 'undefined' ? fmtDelta : undefined };`
+)();
+
+const d = s => new Date(s);
+const p2 = n => String(n).padStart(2, '0');
+const iso = x => `${x.getFullYear()}-${p2(x.getMonth() + 1)}-${p2(x.getDate())} ${p2(x.getHours())}:${p2(x.getMinutes())}`;
+
+test('addMonths przycina koniec miesiąca', () => {
+  assert.equal(iso(addMonths(d('2026-03-31T10:00'), -1)), '2026-02-28 10:00');
+  assert.equal(iso(addMonths(d('2028-03-31T00:00'), -1)), '2028-02-29 00:00');
+});
+test('today calendar: 8 słupków od północy', () => {
+  const w = statsWindow('today', 'calendar', d('2026-12-03T14:20'));
+  assert.equal(iso(w.start), '2026-12-03 00:00'); assert.equal(iso(w.end), '2026-12-04 00:00');
+  assert.deepEqual(w.buckets.map(b => b.label), ['00', '03', '06', '09', '12', '15', '18', '21']);
+});
+test('today rolling: 24 h do następnej pełnej godziny', () => {
+  const w = statsWindow('today', 'rolling', d('2026-12-03T14:20'));
+  assert.equal(iso(w.start), '2026-12-02 15:00'); assert.equal(iso(w.end), '2026-12-03 15:00');
+  assert.deepEqual(w.buckets.map(b => b.label), ['15', '18', '21', '00', '03', '06', '09', '12']);
+  assert.equal(iso(statsWindow('today', 'rolling', d('2026-12-03T15:00')).end), '2026-12-03 16:00');
+});
+test('today rolling przez zmianę czasu: 8 ciągłych słupków', () => {
+  const w = statsWindow('today', 'rolling', d('2026-03-29T12:10'));
+  assert.equal(w.buckets.length, 8);
+  w.buckets.forEach((b, i) => i && assert.equal(+b.start, +w.buckets[i - 1].end));
+});
+test('week calendar: Pn–Nd', () => {
+  const w = statsWindow('week', 'calendar', d('2026-12-03T14:20')); // czwartek
+  assert.equal(iso(w.start), '2026-11-30 00:00'); assert.equal(iso(w.end), '2026-12-07 00:00');
+  assert.deepEqual(w.buckets.map(b => b.label), ['Pn 30', 'Wt 01', 'Śr 02', 'Cz 03', 'Pt 04', 'Sb 05', 'Nd 06']);
+});
+test('week calendar w niedzielę', () => {
+  assert.equal(iso(statsWindow('week', 'calendar', d('2026-12-06T09:00')).start), '2026-11-30 00:00');
+});
+test('week rolling: 7 dni z dziś', () => {
+  const w = statsWindow('week', 'rolling', d('2026-12-03T14:20'));
+  assert.equal(iso(w.start), '2026-11-27 00:00'); assert.equal(iso(w.end), '2026-12-04 00:00');
+  assert.equal(w.buckets.at(-1).label, 'Cz 03');
+});
+test('month calendar: tygodnie Pn–Nd przycięte', () => {
+  const w = statsWindow('month', 'calendar', d('2026-12-03T14:20'));
+  assert.equal(iso(w.start), '2026-12-01 00:00'); assert.equal(iso(w.end), '2027-01-01 00:00');
+  assert.deepEqual(w.buckets.map(b => b.label), ['1–6', '7–13', '14–20', '21–27', '28–31']);
+});
+test('month calendar od niedzieli: jednodniowy słupek', () => {
+  const w = statsWindow('month', 'calendar', d('2026-03-10T10:00')); // 1.03.2026 = niedziela
+  assert.equal(w.buckets[0].label, '1'); assert.equal(w.buckets.length, 6);
+});
+test('month rolling: 30 dni, etykiety przez granicę miesiąca', () => {
+  const w = statsWindow('month', 'rolling', d('2026-12-03T14:20'));
+  assert.equal(iso(w.start), '2026-11-04 00:00'); assert.equal(iso(w.end), '2026-12-04 00:00');
+  assert.deepEqual(w.buckets.map(b => b.label), ['4–8', '9–15', '16–22', '23–29', '30.11–3.12']);
+});
+test('year calendar i rolling', () => {
+  const c = statsWindow('year', 'calendar', d('2026-12-03T14:20'));
+  assert.equal(iso(c.start), '2026-01-01 00:00'); assert.equal(c.buckets.length, 12); assert.equal(c.buckets[0].label, 'Sty');
+  const r = statsWindow('year', 'rolling', d('2026-12-03T14:20'));
+  assert.equal(iso(r.start), '2026-01-01 00:00'); assert.equal(iso(r.end), '2027-01-01 00:00');
+  const r2 = statsWindow('year', 'rolling', d('2026-04-15T10:00'));
+  assert.equal(iso(r2.start), '2025-05-01 00:00');
+  assert.deepEqual(r2.buckets.map(b => b.label).slice(0, 2), ['Maj', 'Cze']);
+});
+test('prevWindow calendar: ten sam fragment okresu wcześniej', () => {
+  const now = d('2026-12-03T14:20');
+  const p = prevWindow('week', 'calendar', now);
+  assert.equal(iso(p.start), '2026-11-23 00:00'); assert.equal(iso(p.end), '2026-11-26 14:20');
+  const t = prevWindow('today', 'calendar', now);
+  assert.equal(iso(t.start), '2026-12-02 00:00'); assert.equal(iso(t.end), '2026-12-02 14:20');
+  const m = prevWindow('month', 'calendar', d('2026-03-31T10:00'));
+  assert.equal(iso(m.start), '2026-02-01 00:00'); assert.equal(iso(m.end), '2026-02-28 10:00');
+  const y = prevWindow('year', 'calendar', now);
+  assert.equal(iso(y.start), '2025-01-01 00:00'); assert.equal(iso(y.end), '2025-12-03 14:20');
+});
+test('prevWindow rolling: przesunięte o długość okna, koniec = przesunięte teraz', () => {
+  const now = d('2026-12-03T14:20');
+  const w = prevWindow('week', 'rolling', now);
+  assert.equal(iso(w.start), '2026-11-20 00:00'); assert.equal(iso(w.end), '2026-11-26 14:20');
+  const t = prevWindow('today', 'rolling', now);
+  assert.equal(iso(t.start), '2026-12-01 15:00'); assert.equal(iso(t.end), '2026-12-02 14:20');
+  const m = prevWindow('month', 'rolling', now);
+  assert.equal(iso(m.start), '2026-10-05 00:00'); assert.equal(iso(m.end), '2026-11-03 14:20');
+  const y = prevWindow('year', 'rolling', now);
+  assert.equal(iso(y.start), '2025-01-01 00:00'); assert.equal(iso(y.end), '2025-12-03 14:20');
+});
+
+const E = (cat, ts, min) => ({ id: ts, category: cat, date: ts.slice(0, 10), startTs: +d(ts), durationSec: min * 60, note: '' });
+test('sumByCat: [start, min(end, now)), przyszłość pominięta', () => {
+  const es = [E('praca', '2026-12-03T09:00', 60), E('praca', '2026-12-03T18:00', 30), E('dom', '2026-12-02T23:59', 10), E('dom', '2026-12-03T00:00', 5)];
+  const s = sumByCat(es, d('2026-12-03T00:00'), d('2026-12-04T00:00'), d('2026-12-03T14:20'));
+  assert.deepEqual(s, { praca: 3600, dom: 300 });
+});
+test('daysStarted', () => {
+  assert.equal(daysStarted(d('2026-11-30T00:00'), d('2026-12-03T14:20')), 4);
+  assert.equal(daysStarted(d('2026-01-01T00:00'), d('2026-12-03T14:20')), 337);
+  assert.equal(daysStarted(d('2026-03-29T00:00'), d('2026-03-30T08:00')), 2); // zmiana czasu
+});
+test('fmtDelta', () => {
+  assert.equal(fmtDelta(7800 + 60000, 60000), '▲ +2h 10m (+13%)');
+  assert.equal(fmtDelta(19800, 21600), '▼ −30m (−8%)');
+  assert.equal(fmtDelta(3600, 0), '▲ +1h 0m');
+  assert.equal(fmtDelta(600, 600), 'bez zmian');
+});
