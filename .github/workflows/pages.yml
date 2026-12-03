@@ -18,7 +18,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - run: .github/scripts/assemble-site.sh
+      # .nojekyll tylko w korzeniu: obejmuje całą stronę, a podglądy PR usuwają się bez śladu
+      - run: .github/scripts/assemble-site.sh && touch _site/.nojekyll
 
       # Korzeń gałęzi gh-pages; podglądy PR w pr-preview/ zostają
       - uses: JamesIves/github-pages-deploy-action@v4
