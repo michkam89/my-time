@@ -751,13 +751,69 @@
   </div>
 
   <script>
-    const CATEGORIES = [
+    // <categories-core>
+    // Czyste funkcje kategorii (bez DOM); testy: tests/categories.test.mjs
+    const DEFAULT_CATEGORIES = [
       { id: 'dziecko', name: 'Dziecko', icon: '🧸', color: '#EC4899' },
       { id: 'budowa', name: 'Budowa', icon: '🏗️', color: '#F59E0B' },
       { id: 'dom', name: 'Domowe sprawy', icon: '🏠', color: '#10B981' },
       { id: 'praca', name: 'Praca', icon: '💻', color: '#4F46E5' },
-      { id: 'inne', name: 'Inne', icon: '✨', color: '#8B5CF6', span2: true }
+      { id: 'inne', name: 'Inne', icon: '✨', color: '#8B5CF6' }
     ];
+    const UNKNOWN_CATEGORY = { id: '', name: 'Nieznana', icon: '❓', color: '#9CA3AF' };
+    const CATEGORY_COLORS = ['#EC4899', '#F59E0B', '#10B981', '#4F46E5', '#8B5CF6', '#EF4444', '#06B6D4', '#84CC16', '#F97316', '#64748B'];
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+    }
+
+    function activeCategories(cats) {
+      return cats.filter(c => !c.archived);
+    }
+
+    // Zapisana lista; nieczytelna/pusta → domyślne; bez aktywnej → domyślne + zapisane spoza domyślnych
+    function loadCategories(raw) {
+      let list;
+      try { list = JSON.parse(raw); } catch { list = null; }
+      list = Array.isArray(list) ? list.filter(c => c && typeof c.id === 'string') : [];
+      const defs = DEFAULT_CATEGORIES.map(c => ({ ...c }));
+      if (activeCategories(list).length) return list;
+      return defs.concat(list.filter(c => !defs.some(d => d.id === c.id)));
+    }
+
+    function catById(cats, id) {
+      return cats.find(c => c.id === id) || { ...UNKNOWN_CATEGORY, id };
+    }
+
+    function newCategoryId(cats, now) {
+      const base = 'c-' + now.toString(36);
+      let id = base;
+      for (let n = 2; cats.some(c => c.id === id); n++) id = `${base}-${n}`;
+      return id;
+    }
+
+    function canDelete(cats, id, activeSession) {
+      if (activeSession && activeSession.category === id) return false;
+      const active = activeCategories(cats);
+      return !(active.length === 1 && active[0].id === id);
+    }
+
+    // Kategoria z wpisami → archived (zostaje w historii i statystykach); bez wpisów → usunięta
+    function deleteCategory(cats, entries, id) {
+      return entries.some(e => e.category === id)
+        ? cats.map(c => c.id === id ? { ...c, archived: true } : c)
+        : cats.filter(c => c.id !== id);
+    }
+
+    // Aktywne + pozostałe kategorie z podanych id (zarchiwizowane w kolejności listy, nieznane na końcu)
+    function statsCategories(cats, ids) {
+      const want = new Set(ids);
+      const known = cats.filter(c => !c.archived || want.has(c.id));
+      const unknown = [...want].filter(id => !cats.some(c => c.id === id)).map(id => catById(cats, id));
+      return known.concat(unknown);
+    }
+    // </categories-core>
+    const CATEGORIES = DEFAULT_CATEGORIES;
 
     const STORAGE_KEY = 'moj_czas_entries_v1';
     const ACTIVE_KEY = 'moj_czas_active_v1';
