@@ -1784,7 +1784,8 @@
             : `<button class="mini-btn blocked" aria-label="Usuń kategorię: ${escapeHtml(c.name)}" onclick="alert('${activeSession && activeSession.category === c.id ? 'Zatrzymaj stoper, aby usunąć tę kategorię.' : 'Musi zostać co najmniej jedna kategoria.'}')">🗑️</button>`}
         </div>`).join('');
       let colors = freeColors(categories, editingCatId);
-      if (editingCatId && !colors.includes(newCatColor) && catById(categories, editingCatId).color === newCatColor) colors = [newCatColor, ...colors];
+      const own = editingCatId && catById(categories, editingCatId).color;
+      if (own && !colors.includes(own)) colors = [own, ...colors];
       if (!colors.includes(newCatColor)) newCatColor = colors[0];
       document.getElementById('newCatColors').innerHTML = colors.map(col =>
         `<div class="swatch ${col === newCatColor ? 'selected' : ''}" style="background:${col}" onclick="pickCatColor('${col}')"></div>`).join('');
