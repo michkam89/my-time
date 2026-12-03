@@ -7,9 +7,10 @@ import { readFileSync } from 'node:fs';
 const html = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
 const core = html.match(/\/\/ <categories-core>([\s\S]*?)\/\/ <\/categories-core>/);
 if (!core) throw new Error('Brak bloku // <categories-core> … // </categories-core> w app/index.html');
-const { DEFAULT_CATEGORIES, escapeHtml, loadCategories, activeCategories, catById, newCategoryId, canDelete, deleteCategory, statsCategories, addCategory } = new Function(
-  core[1] + `; return { DEFAULT_CATEGORIES, escapeHtml, loadCategories, activeCategories, catById, newCategoryId, canDelete, deleteCategory, statsCategories,
-    addCategory: typeof addCategory !== 'undefined' ? addCategory : undefined };`
+const { CATEGORY_COLORS, DEFAULT_CATEGORIES, escapeHtml, loadCategories, activeCategories, catById, newCategoryId, canDelete, deleteCategory, statsCategories, addCategory, freeColors } = new Function(
+  core[1] + `; return { CATEGORY_COLORS, DEFAULT_CATEGORIES, escapeHtml, loadCategories, activeCategories, catById, newCategoryId, canDelete, deleteCategory, statsCategories,
+    addCategory: typeof addCategory !== 'undefined' ? addCategory : undefined,
+    freeColors: typeof freeColors !== 'undefined' ? freeColors : undefined };`
 )();
 
 const DEF_IDS = ['dziecko', 'budowa', 'dom', 'praca', 'inne'];
@@ -84,4 +85,13 @@ test('addCategory: nazwa zarchiwizowanej → przywraca ją (to samo id, ikona, k
   assert.equal(next.length, 5);
   assert.deepEqual(next.find(c => c.id === 'praca'), { id: 'praca', name: 'Praca', icon: '💻', color: '#4F46E5' });
   assert.equal(cats.find(c => c.id === 'praca').archived, true);
+});
+
+test('freeColors: bez kolorów zajętych przez kategorie (też zarchiwizowane)', () => {
+  const cats = defs().concat({ id: 'x', name: 'X', icon: 'x', color: '#EF4444', archived: true });
+  assert.deepEqual(freeColors(cats), ['#06B6D4', '#84CC16', '#F97316', '#64748B']);
+});
+test('freeColors: wszystkie zajęte → cała paleta', () => {
+  const cats = CATEGORY_COLORS.map((color, i) => ({ id: 'c' + i, name: 'C' + i, icon: 'x', color }));
+  assert.deepEqual(freeColors(cats), CATEGORY_COLORS);
 });

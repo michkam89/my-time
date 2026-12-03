@@ -39,7 +39,7 @@ Edycja nazwy/ikony/koloru istniejącej kategorii, zmiana kolejności, osobny wid
 
 **UI.** Przycisk ⚙️ w nagłówku otwiera panel „Kategorie” (bottom sheet, ten sam wzorzec co formularz „Dodaj ręcznie”):
 - lista kategorii aktywnych: ikona, nazwa, 🗑️;
-- formularz: nazwa (wymagana), ikona (pole tekstowe, emoji z klawiatury telefonu), paleta 10 kolorów, „Dodaj kategorię”.
+- formularz: nazwa (wymagana), ikona (pole tekstowe, emoji z klawiatury telefonu), paleta 10 kolorów bez kolorów już zajętych przez inne kategorie (też zarchiwizowane, bo są w statystykach; gdy zajęte wszystkie, cała paleta), „Dodaj kategorię”.
 - 🗑️ → `confirm()`. Przy kategorii z aktywną sesją stopera albo przy ostatniej aktywnej 🗑️ jest przygaszone, a dotknięcie pokazuje powód.
 - Nazwa aktywnej kategorii (bez względu na wielkość liter i spacje) → komunikat, nic się nie dodaje. Nazwa zarchiwizowanej → ta kategoria wraca (to samo `id`, ikona, kolor i historia), zamiast powstawać druga o tej samej nazwie.
 
