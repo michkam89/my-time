@@ -24,6 +24,7 @@
       --border: #E2E6F0;
       --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
       --danger: #DC2626;
+      --inverse-primary: #A5B4FC;
       --safe-top: env(safe-area-inset-top, 12px);
       --safe-bottom: env(safe-area-inset-bottom, 12px);
     }
@@ -39,6 +40,7 @@
       --border: #283042;
       --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
       --danger: #F87171;
+      --inverse-primary: #4F46E5;
     }
     * {
       box-sizing: border-box;
@@ -54,7 +56,7 @@
       display: flex;
       flex-direction: column;
       padding-top: var(--safe-top);
-      padding-bottom: calc(74px + var(--safe-bottom));
+      padding-bottom: calc(124px + var(--safe-bottom));
       transition: background 0.2s, color 0.2s;
     }
     header {
@@ -305,8 +307,47 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      transition: transform 0.2s;
     }
     .fab:active { transform: scale(0.96); }
+    body[data-tab="stats"] .fab { display: none; }
+
+    /* Pasek „Cofnij” */
+    .snackbar {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: calc(82px + var(--safe-bottom));
+      max-width: 508px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 6px 6px 16px;
+      border-radius: 14px;
+      background: var(--on-surface);
+      color: var(--bg);
+      font-size: 14px;
+      z-index: 50;
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    .snackbar.open { opacity: 1; transform: none; pointer-events: auto; }
+    .snackbar.open + .fab { transform: translateY(-58px); }
+    #snackText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .snackbar button {
+      border: none;
+      background: none;
+      color: var(--inverse-primary);
+      font: inherit;
+      font-weight: 700;
+      padding: 10px 12px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
 
     /* Stats */
     .segmented {
@@ -631,7 +672,7 @@
     .swatch.selected { border-color: var(--on-surface); }
   </style>
 </head>
-<body>
+<body data-tab="timer">
   <header>
     <div>
       <div class="app-title">Mój Czas</div>
@@ -709,7 +750,8 @@
     </section>
   </main>
 
-  <button class="fab" id="openManualBtn">＋ Dodaj ręcznie</button>
+  <div class="snackbar" id="snackbar" role="status"><span id="snackText"></span><button id="snackUndoBtn">Cofnij</button></div>
+  <button class="fab" id="openManualBtn">+ Dodaj ręcznie</button>
 
   <nav class="bottom-nav">
     <button class="nav-item active" data-tab="timer">
@@ -1113,24 +1155,49 @@
       return Math.floor(total);
     }
 
+    // Pasek „Cofnij” (5 s); nowy pasek zastępuje poprzedni
+    let snackUndo = null, snackTimer = null;
+    function showSnack(text, undo) {
+      document.getElementById('snackText').textContent = text;
+      document.getElementById('snackbar').classList.add('open');
+      snackUndo = undo;
+      clearTimeout(snackTimer);
+      snackTimer = setTimeout(hideSnack, 5000);
+    }
+    function hideSnack() {
+      document.getElementById('snackbar').classList.remove('open');
+      snackUndo = null;
+    }
+
     function stopAndSaveActive() {
       if (!activeSession) return;
+      const prev = activeSession;
       const elapsed = getActiveElapsedSec();
       const note = document.getElementById('sessionNote').value.trim();
+      let saved = null;
       if (elapsed >= 5) {
-        entries.unshift({
+        saved = {
           id: 'e-' + Date.now(),
           category: activeSession.category,
           date: localDateStr(new Date(activeSession.startedAt)),
           startTs: activeSession.startedAt,
           durationSec: elapsed,
           note
-        });
+        };
+        entries.unshift(saved);
       }
       activeSession = null;
       document.getElementById('sessionNote').value = '';
       saveAll();
       renderAll();
+      // Cofnij: wpis znika, a poprzednia sesja liczy dalej, jakby jej nie zatrzymano
+      if (saved) showSnack(`Zapisano: ${catById(categories, saved.category).name} ${fmtDuration(elapsed)}`, () => {
+        entries = entries.filter(e => e !== saved);
+        activeSession = prev;
+        document.getElementById('sessionNote').value = prev.note || '';
+        saveAll();
+        renderAll();
+      });
     }
 
     function startCategory(catId) {
@@ -1396,9 +1463,16 @@
     }
 
     function deleteEntry(id) {
-      entries = entries.filter(e => e.id !== id);
+      const i = entries.findIndex(e => e.id === id);
+      if (i === -1) return;
+      const [removed] = entries.splice(i, 1);
       saveAll();
       renderAll();
+      showSnack(`Usunięto: ${catById(categories, removed.category).name} ${fmtDuration(removed.durationSec)}`, () => {
+        entries.splice(i, 0, removed);
+        saveAll();
+        renderAll();
+      });
     }
 
     // Arkusze: każde otwarcie dodaje wpis historii, więc ✕, tło, Esc i systemowe „wstecz” zamykają je tak samo
@@ -1559,6 +1633,7 @@
       store.setItem(ACTIVE_KEY, JSON.stringify(activeSession));
     };
 
+    document.getElementById('snackUndoBtn').onclick = () => { const undo = snackUndo; hideSnack(); if (undo) undo(); };
     document.getElementById('pauseResumeBtn').onclick = togglePause;
     document.getElementById('stopSaveBtn').onclick = stopAndSaveActive;
     document.getElementById('openManualBtn').onclick = openManualModal;
@@ -1594,6 +1669,7 @@
         document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
         btn.classList.add('active');
         document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+        document.body.dataset.tab = btn.dataset.tab;
         renderAll();
       };
     });
