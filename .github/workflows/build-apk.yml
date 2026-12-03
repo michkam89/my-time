@@ -55,7 +55,7 @@ jobs:
       - name: Initialize Capacitor & Android Project
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/app
           sed -i "s/const APP_VERSION = 'dev';/const APP_VERSION = '$VERSION';/" app/index.html
           grep -q "const APP_VERSION = '$VERSION';" app/index.html
           npx cap init "Moj Czas" "pl.mojczas.tracker" --web-dir=app
