@@ -965,6 +965,102 @@
     }
     // </categories-core>
 
+    // <backup-core>
+    // Czyste funkcje kopii zapasowej (bez DOM); testy: tests/backup.test.mjs
+    // Wymaga categories-core (DEFAULT_CATEGORIES, loadCategories)
+    const SAFE_ID = /^[A-Za-z0-9_-]+$/;
+
+    // Tekst pliku → {entries, categories|null} albo {error}; waliduje pola trafiające do HTML/atrybutów
+    function parseBackup(text) {
+      let data;
+      try { data = JSON.parse(text); } catch { return { error: 'To nie jest plik JSON.' }; }
+      const obj = data && typeof data === 'object' && !Array.isArray(data);
+      const rawEntries = Array.isArray(data) ? data : obj ? data.entries : null;
+      const rawCats = obj && data.categories != null ? data.categories : null;
+      if (!Array.isArray(rawEntries) || (rawCats !== null && !Array.isArray(rawCats))) return { error: 'To nie jest kopia Mój Czas.' };
+
+      const num = v => typeof v === 'number' && Number.isFinite(v);
+      const str = v => typeof v === 'string' && v !== '';
+      const entryRules = {
+        id: v => SAFE_ID.test(v), category: v => SAFE_ID.test(v), date: v => /^\d{4}-\d{2}-\d{2}$/.test(v),
+        startTs: num, durationSec: v => num(v) && v > 0
+      };
+      const catRules = { id: v => SAFE_ID.test(v), name: str, icon: str, color: v => /^#[0-9A-Fa-f]{6}$/.test(v) };
+      const check = (item, rules) => {
+        const o = item && typeof item === 'object' ? item : {};
+        for (const [k, ok] of Object.entries(rules)) {
+          if (o[k] === undefined) return 'brak pola ' + k;
+          if (typeof o[k] !== 'string' && typeof o[k] !== 'number' || !ok(o[k])) return 'złe pole ' + k;
+        }
+        return null;
+      };
+
+      const entries = [];
+      for (let i = 0; i < rawEntries.length; i++) {
+        const e = rawEntries[i];
+        const err = check(e, entryRules);
+        if (err) return { error: `Wpis nr ${i + 1}: ${err}` };
+        if (e.note !== undefined && typeof e.note !== 'string') return { error: `Wpis nr ${i + 1}: złe pole note` };
+        entries.push({ id: e.id, category: e.category, date: e.date, startTs: e.startTs, durationSec: e.durationSec, note: e.note || '' });
+      }
+      let categories = null;
+      if (rawCats) {
+        categories = [];
+        for (let i = 0; i < rawCats.length; i++) {
+          const c = rawCats[i];
+          const err = check(c, catRules);
+          if (err) return { error: `Kategoria nr ${i + 1}: ${err}` };
+          if (c.archived !== undefined && typeof c.archived !== 'boolean') return { error: `Kategoria nr ${i + 1}: złe pole archived` };
+          categories.push(c.archived === undefined
+            ? { id: c.id, name: c.name, icon: c.icon, color: c.color }
+            : { id: c.id, name: c.name, icon: c.icon, color: c.color, archived: c.archived });
+        }
+      }
+      return { entries, categories };
+    }
+
+    // Aplikacja bez śladu użycia: brak wpisów i sesji, kategorie domyślne
+    function isPristine(entries, categories, activeSession) {
+      return !entries.length && !activeSession && JSON.stringify(categories) === JSON.stringify(DEFAULT_CATEGORIES);
+    }
+
+    function uniqueById(list) {
+      const seen = new Set();
+      return list.filter(x => !seen.has(x.id) && seen.add(x.id));
+    }
+
+    // Dodaje tylko nowe id (lokalne wygrywa); nietknięta aplikacja bierze kategorie z pliku; bez mutacji wejść
+    function mergeBackup(local, backup) {
+      const fileCats = backup.categories ? uniqueById(backup.categories) : null;
+      const pristine = isPristine(local.entries, local.categories, local.activeSession);
+      let categories;
+      if (pristine && fileCats) categories = loadCategories(JSON.stringify(fileCats));
+      else categories = local.categories.concat((fileCats || []).filter(c => !local.categories.some(l => l.id === c.id)));
+      const have = new Set(local.entries.map(e => e.id));
+      const added = uniqueById(backup.entries).filter(e => !have.has(e.id));
+      const entries = local.entries.concat(added);
+      // Wpis wskazujący brakującą domyślną kategorię → jej zarchiwizowana kopia
+      for (const d of DEFAULT_CATEGORIES) {
+        if (entries.some(e => e.category === d.id) && !categories.some(c => c.id === d.id)) categories = categories.concat({ ...d, archived: true });
+      }
+      const localIds = new Set(local.categories.map(c => c.id));
+      return { entries, categories, addedEntries: added.length, addedCategories: categories.filter(c => !localIds.has(c.id)).length };
+    }
+
+    // Polska odmiana: 1 → one, 2–4 (poza 12–14) → few, reszta → many
+    function plural(n, one, few, many) {
+      if (n === 1) return one;
+      return n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
+    }
+
+    function importSummary(addedEntries, addedCategories) {
+      const parts = [];
+      if (addedEntries) parts.push(`${addedEntries} ${plural(addedEntries, 'wpis', 'wpisy', 'wpisów')}`);
+      if (addedCategories) parts.push(`${addedCategories} ${plural(addedCategories, 'kategorię', 'kategorie', 'kategorii')}`);
+      return parts.length ? `Dodać ${parts.join(' i ')}?` : null;
+    }
+    // </backup-core>
+
     const STORAGE_KEY = 'moj_czas_entries_v1';
     const ACTIVE_KEY = 'moj_czas_active_v1';
     const THEME_KEY = 'moj_czas_theme_v1';
