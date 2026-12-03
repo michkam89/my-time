@@ -141,8 +141,21 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 8px;
     }
+    .timer-body {
+      display: grid;
+      grid-template-rows: 1fr;
+      transition: grid-template-rows 0.25s ease;
+    }
+    .timer-body-inner { min-height: 0; overflow: hidden; padding-top: 8px; }
+    .timer-card.collapsed { padding: 10px 12px; border-radius: 14px; }
+    .timer-card.collapsed .timer-body { grid-template-rows: 0fr; }
+    .timer-card.collapsed .timer-body-inner { padding-top: 0; }
+    .timer-card.collapsed .status-pill { background: none; padding: 0; color: var(--on-surface-muted); font-weight: 400; font-size: 14px; }
+    .timer-card.collapsed .pulse-dot { display: none; }
+    .timer-card.collapsed #activeCatLabel { white-space: normal; overflow: visible; }
+    .timer-card.collapsed #todayTotalBadge { font-size: 14px !important; font-weight: 700; color: var(--on-surface) !important; white-space: nowrap; }
+    @media (prefers-reduced-motion: reduce) { .timer-body { transition: none; } }
     .status-pill {
       display: inline-flex;
       align-items: center;
@@ -390,6 +403,25 @@
       gap: 6px;
       margin-bottom: 14px;
     }
+    .period-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      margin: -6px 0 10px;
+    }
+    .period-nav[hidden] { display: none; }
+    .period-btn {
+      border: none;
+      background: transparent;
+      color: var(--on-surface);
+      font-size: 22px;
+      line-height: 1;
+      min-width: 44px;
+      min-height: 44px;
+      cursor: pointer;
+    }
+    .period-btn:disabled { color: var(--on-surface-muted); opacity: 0.4; cursor: default; }
     .mode-btn {
       border: 1px solid var(--border);
       background: transparent;
@@ -420,7 +452,7 @@
     .tile.wide { grid-column: 1 / -1; }
     .tile-label { font-size: 11.5px; color: var(--on-surface-muted); }
     .tile-value { font-size: 18px; font-weight: 800; margin-top: 2px; }
-    .tile.wide .tile-value { font-size: 14px; color: var(--on-surface-muted); }
+    .tile.wide .tile-value, .tile.cmp .tile-value { font-size: 14px; color: var(--on-surface-muted); }
     .trend { display: block; font-size: 11px; font-weight: 600; color: var(--on-surface-muted); text-align: right; }
     .seg-btn {
       border: none;
@@ -451,43 +483,55 @@
     }
     .donut-wrap {
       display: flex;
+      flex-direction: column;
       align-items: center;
-      gap: 16px;
+      gap: 8px;
     }
     .donut-legend {
-      flex: 1;
+      align-self: stretch;
+      min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 4px;
     }
     .legend-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      width: 100%;
+      min-height: 48px;
+      padding: 5px 6px;
+      border: 0;
+      border-radius: 10px;
+      background: transparent;
+      font: inherit;
+      color: inherit;
+      text-align: left;
+      cursor: pointer;
       font-size: 12.5px;
     }
+    .legend-row:focus-visible { outline-offset: -2px; }
+    .legend-row[aria-pressed="true"] {
+      background: color-mix(in srgb, var(--c) 16%, var(--surface));
+      box-shadow: inset 0 0 0 1.5px var(--c);
+      font-weight: 700;
+    }
+    .legend-row > span:last-child { text-align: right; }
     .legend-row strong { white-space: nowrap; }
     .legend-left {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      min-width: 0;
     }
-    .legend-left > span { max-width: 7em; overflow-wrap: break-word; }
+    .legend-left > span { overflow-wrap: break-word; }
     .dot {
       width: 10px;
       height: 10px;
       border-radius: 50%;
       flex-shrink: 0;
     }
-    .filter-pills {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 10px;
-      scrollbar-width: none;
-    }
-    .filter-pills::-webkit-scrollbar { display: none; }
     .pill {
       border: 1px solid var(--border);
       background: var(--surface-variant);
@@ -498,11 +542,6 @@
       font-weight: 600;
       white-space: nowrap;
       cursor: pointer;
-    }
-    .pill.active {
-      background: var(--primary);
-      color: var(--on-primary);
-      border-color: var(--primary);
     }
     .bar-chart.dense, .bar-labels.dense { gap: 3px; }
     .bar-chart {
@@ -576,6 +615,14 @@
       overflow: hidden;
     }
     .entry-item {
+      font: inherit;
+      color: inherit;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: none;
+      cursor: pointer;
+      min-height: 48px;
       border-bottom: 1px solid var(--border);
       padding: 12px 14px;
       display: flex;
@@ -584,12 +631,22 @@
       gap: 10px;
     }
     .day-list .entry-item:last-child { border-bottom: none; }
+    .entry-item:focus-visible { outline-offset: -2px; }
+    .cat-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .cat-chip {
+      font: inherit; font-weight: 600; font-size: 13px; color: inherit; cursor: pointer;
+      background: none; border: 1.5px solid var(--border); border-radius: 12px;
+      padding: 8px 10px; min-height: 40px; display: flex; gap: 5px; align-items: center;
+    }
+    .cat-chip[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--surface)); }
+    .btn-delete { width: 100%; margin-top: 10px; background: none; border: 0; color: var(--danger); font: inherit; font-weight: 600; padding: 10px; cursor: pointer; }
     .entry-left {
       display: flex;
       align-items: center;
       gap: 11px;
       min-width: 0;
     }
+    .entry-title, .entry-note { display: block; }
     .entry-title {
       font-size: 14px;
       font-weight: 700;
@@ -602,13 +659,10 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .entry-right {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
-    }
+    .entry-item .cat-icon { flex: none; }
     .entry-dur {
+      flex: none;
+      white-space: nowrap;
       font-size: 13px;
       font-weight: 700;
       font-variant-numeric: tabular-nums;
@@ -724,29 +778,28 @@
   <main>
     <!-- TAB 1: TIMER -->
     <section id="tab-timer" class="tab-view active">
-      <div class="timer-card" id="timerCard">
+      <div class="timer-card collapsed" id="timerCard">
         <div class="timer-top">
-          <span class="status-pill"><span class="pulse-dot"></span><span id="activeCatLabel">Brak aktywnej sesji</span></span>
+          <span class="status-pill"><span class="pulse-dot"></span><span id="activeCatLabel">Dotknij kategorię, żeby zacząć mierzyć</span></span>
           <span style="font-size:12px;color:var(--on-surface-muted);" id="todayTotalBadge">Dzisiaj: 0m</span>
         </div>
+        <div class="timer-body" id="timerBody" inert><div class="timer-body-inner">
         <div class="timer-display" id="timerDisplay">00:00:00</div>
         <input type="text" class="note-input" id="sessionNote" placeholder="Dodaj krótką notatkę (opcjonalnie)..." />
         <div class="timer-controls">
           <button class="btn btn-secondary" id="pauseResumeBtn" disabled>⏸ Pauza</button>
           <button class="btn btn-primary" id="stopSaveBtn" disabled>⏹ Zakończ i zapisz</button>
         </div>
+        </div></div>
       </div>
 
-      <div class="section-header">
-        <span>Wybierz aktywność (dotknij, aby mierzyć)</span>
-      </div>
       <div class="cat-grid" id="categoryGrid"></div>
     </section>
 
     <!-- TAB 2: STATS -->
     <section id="tab-stats" class="tab-view">
       <div class="segmented">
-        <button class="seg-btn active" data-range="today">Dzisiaj</button>
+        <button class="seg-btn active" data-range="today">Dzień</button>
         <button class="seg-btn" data-range="week">Tydzień</button>
         <button class="seg-btn" data-range="month">Miesiąc</button>
         <button class="seg-btn" data-range="year">Rok</button>
@@ -754,6 +807,11 @@
       <div class="mode-switch" id="modeSwitch">
         <button class="mode-btn active" data-mode="calendar"></button>
         <button class="mode-btn" data-mode="rolling"></button>
+      </div>
+      <div class="period-nav" id="periodNav">
+        <button class="period-btn" id="periodPrev" aria-label="Poprzedni okres">‹</button>
+        <span class="period-label" id="periodLabel" aria-live="polite"></span>
+        <button class="period-btn" id="periodNext" aria-label="Następny okres">›</button>
       </div>
       <div class="tiles" id="statTiles"></div>
 
@@ -767,7 +825,6 @@
 
       <div class="card">
         <div class="card-title" id="distTitle">Rozkład w czasie</div>
-        <div class="filter-pills" id="filterPills"></div>
         <div class="bar-chart" id="barChart"></div>
         <div class="bar-labels" id="barLabels"></div>
         <div class="bar-detail" id="barDetail">Dotknij słupek na wykresie, aby zobaczyć szczegóły.</div>
@@ -839,11 +896,13 @@
           <input type="text" class="form-control" id="newCatIcon" maxlength="16" placeholder="🙂" style="text-align:center;" />
         </div>
       </div>
+      <div class="icon-hints" id="iconHints" style="display:flex;gap:6px;margin-bottom:12px;"></div>
       <div class="form-group">
         <label class="form-label">Kolor</label>
         <div class="swatches" id="newCatColors"></div>
       </div>
       <button class="btn btn-primary" style="width:100%;margin-top:6px;" id="addCategoryBtn">Dodaj kategorię</button>
+      <button class="btn btn-secondary" style="width:100%;margin-top:6px;display:none;" id="cancelCategoryEditBtn">Anuluj</button>
     </div>
   </div>
 
@@ -856,7 +915,7 @@
       <input type="hidden" id="editEntryId" />
       <div class="form-group">
         <label class="form-label">Kategoria</label>
-        <select class="form-control" id="entryCategory"></select>
+        <div class="cat-chips" id="entryCategory" role="group" aria-label="Kategoria"></div>
       </div>
       <div class="row-2">
         <div class="form-group">
@@ -884,6 +943,7 @@
         <input type="text" class="form-control" id="entryNoteInput" placeholder="Np. Zabawa klockami, odbiór materiałów..." />
       </div>
       <button class="btn btn-primary" style="width:100%;margin-top:6px;" id="saveEntryBtn">Zapisz wpis</button>
+      <button class="btn-delete" id="deleteEntryBtn" hidden>Usuń wpis</button>
     </div>
   </div>
 
@@ -951,9 +1011,17 @@
       return cats.concat({ id: newCategoryId(cats, now), name: name.trim(), icon, color });
     }
 
-    // Kolory palety niezajęte przez żadną kategorię (zarchiwizowane też są w statystykach); brak wolnych → cała paleta
-    function freeColors(cats) {
-      const free = CATEGORY_COLORS.filter(col => !cats.some(c => c.color === col));
+    // Zmiana nazwy/ikony/koloru (id bez zmian); nazwa innej kategorii (też zarchiwizowanej) → null
+    function updateCategory(cats, id, { name, icon, color }) {
+      const key = name.trim().toLowerCase();
+      const own = cats.find(c => c.id === id);
+      if (own.name.trim().toLowerCase() !== key && cats.some(c => c.id !== id && c.name.trim().toLowerCase() === key)) return null;
+      return cats.map(c => c.id === id ? { ...c, name: name.trim(), icon, color } : c);
+    }
+
+    // Kolory palety niezajęte przez kategorie inne niż exceptId (zarchiwizowane też są w statystykach); brak wolnych → cała paleta
+    function freeColors(cats, exceptId) {
+      const free = CATEGORY_COLORS.filter(col => !cats.some(c => c.id !== exceptId && c.color === col));
       return free.length ? free : CATEGORY_COLORS;
     }
 
@@ -1136,9 +1204,13 @@
     const dayLabel = a => `${DAY_NAMES[a.getDay()]} ${String(a.getDate()).padStart(2, '0')}`;
     const monthLabel = a => MONTHS_SHORT[a.getMonth()];
 
-    function statsWindow(range, mode, now) {
-      const today = startOfDay(now);
+    // offset ≤ 0: kalendarzowo przesuwa okno o tyle jednostek wstecz; kroczący go ignoruje
+    function statsWindow(range, mode, now, offset = 0) {
       const rolling = mode === 'rolling';
+      if (!rolling && offset) {
+        now = { today: () => addDays(now, offset), week: () => addDays(now, 7 * offset), month: () => addMonths(now, offset), year: () => addMonths(now, 12 * offset) }[range]();
+      }
+      const today = startOfDay(now);
       let start, end;
       if (range === 'today') {
         if (rolling) {
@@ -1163,13 +1235,29 @@
       return { start, end, buckets: splitBy(start, end, a => addMonths(a, 1), monthLabel) };
     }
 
-    function prevWindow(range, mode, now) {
+    function prevWindow(range, mode, now, offset = 0) {
+      if (offset < 0 && mode !== 'rolling') {
+        return { start: statsWindow(range, 'calendar', now, offset - 1).start, end: statsWindow(range, 'calendar', now, offset).start };
+      }
       const { start } = statsWindow(range, mode, now);
       // Kalendarzowo: o jednostkę kalendarzową; kroczący: o długość okna. Koniec = przesunięte „teraz”, więc oba okresy są równej długości.
       const back = mode === 'rolling'
         ? { today: a => addHours(a, -24), week: a => addDays(a, -7), month: a => addDays(a, -30), year: a => addMonths(a, -12) }[range]
         : { today: a => addDays(a, -1), week: a => addDays(a, -7), month: a => addMonths(a, -1), year: a => addMonths(a, -12) }[range];
       return { start: back(start), end: back(now) };
+    }
+
+    // Etykieta okresu rozpoczynającego się w start (do nawigacji i porównania)
+    function periodLabel(range, start, now) {
+      if (range === 'today') return dayHeading(localDateStr(start), now);
+      if (range === 'month') return start.toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' });
+      if (range === 'year') return String(start.getFullYear());
+      const last = addDays(start, 6);
+      const dm = a => a.toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' });
+      const text = start.getMonth() === last.getMonth()
+        ? `${start.getDate()}–${dm(last)}`
+        : `${start.getDate()} ${MONTHS_SHORT[start.getMonth()].toLowerCase()} – ${last.getDate()} ${MONTHS_SHORT[last.getMonth()].toLowerCase()}`;
+      return last.getFullYear() === now.getFullYear() ? text : `${text} ${last.getFullYear()}`;
     }
 
     // Sekundy per kategoria dla wpisów ze start ≤ startTs < min(end, now)
@@ -1208,6 +1296,26 @@
       if (+date === +addDays(today, -1)) return 'Wczoraj';
       return date.toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', year: y === now.getFullYear() ? undefined : 'numeric' });
     }
+    function localDateStr(date = new Date()) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    const hhmm = date => `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+
+    // Zakres godzin wpisu: 'HH:MM–HH:MM' (koniec = start + czas trwania)
+    function timeRange(startTs, durationSec) {
+      return `${hhmm(new Date(startTs))}–${hhmm(new Date(startTs + durationSec * 1000))}`;
+    }
+
+    // Domyślny start ręcznego wpisu: godzinę temu, minuty w dół do pełnych 5
+    function manualDefaults(now) {
+      const t = new Date(+now - 3600 * 1000);
+      t.setMinutes(t.getMinutes() - t.getMinutes() % 5, 0, 0);
+      return { date: localDateStr(t), time: hhmm(t) };
+    }
     // </stats-core>
 
     // Wersja demo (GH Pages): dane tylko w pamięci, znikają po odświeżeniu
@@ -1223,13 +1331,7 @@
     let statsMode = 'calendar';
     let statsFilter = 'all';
     let selectedBarIdx = null;
-
-    function localDateStr(date = new Date()) {
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, '0');
-      const d = String(date.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    }
+    let statsOffset = 0;
 
     function generateDemoEntries() {
       const list = [];
@@ -1392,11 +1494,14 @@
       const display = document.getElementById('timerDisplay');
       const pauseBtn = document.getElementById('pauseResumeBtn');
       const stopBtn = document.getElementById('stopSaveBtn');
+      const body = document.getElementById('timerBody');
 
       if (!activeSession) {
         card.classList.remove('running', 'in-session');
+        card.classList.add('collapsed');
+        body.inert = true;
         card.style.removeProperty('--active-color');
-        label.textContent = 'Brak aktywnej sesji';
+        label.textContent = 'Dotknij kategorię, żeby zacząć mierzyć';
         display.textContent = '00:00:00';
         pauseBtn.disabled = true;
         stopBtn.disabled = true;
@@ -1407,6 +1512,8 @@
       const cat = catById(categories, activeSession.category);
       card.style.setProperty('--active-color', cat.color);
       card.classList.add('in-session');
+      card.classList.remove('collapsed');
+      body.inert = false;
       card.classList.toggle('running', !activeSession.paused);
       label.textContent = `${cat.icon} ${cat.name}${activeSession.paused ? ' (Wstrzymano)' : ''}`;
       display.textContent = fmtHMS(getActiveElapsedSec());
@@ -1454,10 +1561,10 @@
     }
 
     const MODE_LABELS = {
-      today: ['Od północy', 'Ostatnie 24 h'],
-      week: ['Ten tydzień', 'Ostatnie 7 dni'],
-      month: ['Ten miesiąc', 'Ostatnie 30 dni'],
-      year: ['Ten rok', 'Ostatnie 12 mies.']
+      today: ['Kalendarzowo', 'Ostatnie 24 h'],
+      week: ['Kalendarzowo', 'Ostatnie 7 dni'],
+      month: ['Kalendarzowo', 'Ostatnie 30 dni'],
+      year: ['Kalendarzowo', 'Ostatnie 12 mies.']
     };
     const PREV_LABELS = {
       today: ['wczoraj o tej porze', 'poprzednie 24 h'],
@@ -1470,8 +1577,9 @@
     function renderStats() {
       const now = new Date();
       const modeIdx = statsMode === 'rolling' ? 1 : 0;
-      const win = statsWindow(statsRange, statsMode, now);
-      const prev = prevWindow(statsRange, statsMode, now);
+      if (statsMode === 'rolling') statsOffset = 0;
+      const win = statsWindow(statsRange, statsMode, now, statsOffset);
+      const prev = prevWindow(statsRange, statsMode, now, statsOffset);
       const catTotals = sumByCat(entries, win.start, win.end, now);
       const prevTotals = sumByCat(entries, prev.start, prev.end, now);
       const totalSec = sumOf(catTotals);
@@ -1485,14 +1593,22 @@
         b.classList.toggle('active', i === modeIdx);
       });
 
+      const periodNav = document.getElementById('periodNav');
+      periodNav.hidden = statsMode === 'rolling';
+      const periodEl = document.getElementById('periodLabel');
+      const periodText = periodLabel(statsRange, win.start, now);
+      if (periodEl.textContent !== periodText) periodEl.textContent = periodText;
+      document.getElementById('periodNext').disabled = statsOffset === 0;
+
       // Kafelki (z filtrem kategorii)
       const cur = pick(catTotals), before = pick(prevTotals);
       const filterCat = statsFilter === 'all' ? null : catById(categories, statsFilter);
-      const tiles = [`<div class="tile"><div class="tile-label">Łącznie${filterCat ? ` · ${escapeHtml(filterCat.icon)} ${escapeHtml(filterCat.name)}` : ''}</div><div class="tile-value">${fmtDuration(cur)}</div></div>`];
+      const suffix = filterCat ? ` · ${escapeHtml(filterCat.icon)}` : '';
+      const tiles = [];
       if (statsRange !== 'today') {
-        tiles.push(`<div class="tile"><div class="tile-label">Średnio dziennie</div><div class="tile-value">${fmtDuration(cur / daysStarted(win.start, now))}</div></div>`);
+        tiles.push(`<div class="tile"><div class="tile-label">Średnio dziennie${suffix}</div><div class="tile-value">${fmtDuration(cur / daysStarted(win.start, new Date(Math.min(+now, +win.end - 1))))}</div></div>`);
       }
-      tiles.push(`<div class="tile wide"><div class="tile-label">vs ${PREV_LABELS[statsRange][modeIdx]}</div><div class="tile-value">${fmtDelta(cur, before)}</div></div>`);
+      tiles.push(`<div class="tile ${statsRange === 'today' ? 'wide' : 'cmp'}"><div class="tile-label">vs ${statsOffset < 0 ? periodLabel(statsRange, prev.start, now) : PREV_LABELS[statsRange][modeIdx]}${suffix}</div><div class="tile-value">${fmtDelta(cur, before)}</div></div>`);
       document.getElementById('statTiles').innerHTML = tiles.join('');
 
       // Donut SVG (wszystkie kategorie)
@@ -1505,12 +1621,17 @@
           const val = catTotals[cat.id];
           if (!val) return;
           const len = (val / totalSec) * circ;
-          circles += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${cat.color}" stroke-width="16"
+          circles += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${cat.color}" stroke-width="16"${statsFilter !== 'all' && cat.id !== statsFilter ? ' stroke-opacity="0.25"' : ''}
             stroke-dasharray="${len} ${circ - len}" stroke-dashoffset="${-offset}" transform="rotate(-90 ${cx} ${cy})" />`;
           offset += len;
         });
       }
-      circles += `<text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="var(--on-surface)" font-size="14" font-weight="800">${fmtTotal(totalSec)}</text>`;
+      if (filterCat) {
+        circles += `<text x="${cx}" y="${cy + 2}" text-anchor="middle" fill="var(--on-surface)" font-size="14" font-weight="800">${fmtTotal(catTotals[statsFilter] || 0)}</text>`;
+        circles += `<text x="${cx}" y="${cy + 17}" text-anchor="middle" fill="var(--on-surface-muted)" font-size="9">${escapeHtml(((n) => n.length > 14 ? n.slice(0, 13).join('') + '…' : filterCat.name)([...filterCat.name]))}</text>`;
+      } else {
+        circles += `<text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="var(--on-surface)" font-size="14" font-weight="800">${fmtTotal(totalSec)}</text>`;
+      }
       svg.innerHTML = circles;
 
       document.getElementById('donutLegend').innerHTML = cats.map(cat => {
@@ -1519,21 +1640,15 @@
         const diff = sec - (prevTotals[cat.id] || 0);
         const trend = Math.abs(diff) < 60 ? '' : `${diff > 0 ? '▲' : '▼'} ${fmtDuration(Math.abs(diff))}`;
         return `
-          <div class="legend-row">
-            <div class="legend-left"><span class="dot" style="background:${cat.color}"></span><span>${escapeHtml(cat.name)}</span></div>
-            <div><strong>${fmtDuration(sec)} (${pct}%)</strong><span class="trend">${trend}</span></div>
-          </div>
+          <button class="legend-row" style="--c:${cat.color}" aria-pressed="${statsFilter === cat.id}" onclick="toggleStatsFilter('${cat.id}')">
+            <span class="legend-left"><span class="dot" style="background:${cat.color}"></span><span>${escapeHtml(cat.name)}</span></span>
+            <span><strong>${fmtDuration(sec)} (${pct}%)</strong><span class="trend">${trend}</span></span>
+          </button>
         `;
       }).join('');
 
-      // Filter pills
-      const pillsHtml = [`<button class="pill ${statsFilter === 'all' ? 'active' : ''}" onclick="setStatsFilter('all')">Wszystkie</button>`]
-        .concat(cats.map(c => `<button class="pill ${statsFilter === c.id ? 'active' : ''}" onclick="setStatsFilter('${c.id}')">${escapeHtml(c.icon)} ${escapeHtml(c.name)}</button>`))
-        .join('');
-      document.getElementById('filterPills').innerHTML = pillsHtml;
-
       // Słupki (z filtrem kategorii)
-      document.getElementById('distTitle').textContent = `Rozkład: ${MODE_LABELS[statsRange][modeIdx].toLowerCase()}`;
+      document.getElementById('distTitle').innerHTML = `Rozkład${filterCat ? ` · ${escapeHtml(filterCat.icon)} ${escapeHtml(filterCat.name)}` : ''}`;
       const buckets = win.buckets.map(b => ({ label: b.label, perCat: sumByCat(filtered, b.start, b.end, now) }));
       const dense = buckets.length > 8;
       document.getElementById('barChart').classList.toggle('dense', dense);
@@ -1569,13 +1684,13 @@
       }
     }
 
-    function setStatsFilter(f) { statsFilter = f; renderStats(); }
+    function toggleStatsFilter(id) { statsFilter = statsFilter === id ? 'all' : id; renderStats(); }
     function selectBar(i) { selectedBarIdx = i; renderStats(); }
 
     function renderHistory() {
       const container = document.getElementById('historyList');
       if (!entries.length) {
-        container.innerHTML = `<div class="card" style="text-align:center;color:var(--on-surface-muted);">Brak zapisanych wpisów.</div>`;
+        container.innerHTML = `<div class="card" style="text-align:center;color:var(--on-surface-muted);">Dotknij kategorię na Liczniku, żeby zacząć mierzyć, albo dodaj wpis ręcznie.</div>`;
         return;
       }
       const sorted = [...entries].sort((a, b) => b.startTs - a.startTs);
@@ -1591,22 +1706,17 @@
         const dayTotal = dayEntries.reduce((s, e) => s + e.durationSec, 0);
         const itemsHtml = dayEntries.map(e => {
           const cat = catById(categories, e.category);
-          const timeStr = new Date(e.startTs).toTimeString().slice(0, 5);
           return `
-            <div class="entry-item">
-              <div class="entry-left">
-                <div class="cat-icon" style="--cat-color:${cat.color}">${escapeHtml(cat.icon)}</div>
-                <div style="min-width:0;">
-                  <div class="entry-title">${escapeHtml(cat.name)} <span style="font-weight:400;font-size:12px;color:var(--on-surface-muted);">• ${timeStr}</span></div>
-                  <div class="entry-note">${escapeHtml(e.note || 'Bez notatki')}</div>
-                </div>
-              </div>
-              <div class="entry-right">
-                <span class="entry-dur">${fmtDuration(e.durationSec)}</span>
-                <button class="mini-btn" onclick="openEditModal('${e.id}')" aria-label="Edytuj wpis: ${escapeHtml(cat.name)}, ${timeStr}">✏️</button>
-                <button class="mini-btn" onclick="deleteEntry('${e.id}')" aria-label="Usuń wpis: ${escapeHtml(cat.name)}, ${timeStr}">🗑️</button>
-              </div>
-            </div>
+            <button class="entry-item" onclick="openEditModal('${e.id}')">
+              <span class="entry-left">
+                <span class="cat-icon" style="--cat-color:${cat.color}" aria-hidden="true">${escapeHtml(cat.icon)}</span>
+                <span style="min-width:0;">
+                  <span class="entry-title">${escapeHtml(cat.name)}</span>
+                  <span class="entry-note">${timeRange(e.startTs, e.durationSec)} · ${escapeHtml(e.note || 'Bez notatki')}</span>
+                </span>
+              </span>
+              <span class="entry-dur">${fmtDuration(e.durationSec)}</span>
+            </button>
           `;
         }).join('');
         return `<div class="history-day">${dayHeading(date, now)} • Suma: ${fmtDuration(dayTotal)}</div><div class="day-list">${itemsHtml}</div>`;
@@ -1643,20 +1753,28 @@
       history.replaceState({ sheet: toId }, '');
     }
 
-    function fillCategorySelect(selectedId) {
+    let entryCategoryId = '';
+    function fillCategoryChips(selectedId) {
+      entryCategoryId = selectedId;
       const opts = activeCategories(categories);
-      if (!opts.some(c => c.id === selectedId)) opts.push(catById(categories, selectedId));
-      const sel = document.getElementById('entryCategory');
-      sel.innerHTML = opts.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.icon)} ${escapeHtml(c.name)}</option>`).join('');
-      sel.value = selectedId;
+      // Zarchiwizowana lub nieznana kategoria wpisu zostaje na liście, żeby zapis nie zmienił `category`
+      if (!opts.some(c => c.id === selectedId)) opts.push({ ...catById(categories, selectedId), id: selectedId });
+      const box = document.getElementById('entryCategory');
+      box.innerHTML = opts.map(c => `<button type="button" class="cat-chip" data-id="${escapeHtml(c.id)}" style="--c:${c.color}" aria-pressed="${c.id === selectedId}"><span aria-hidden="true">${escapeHtml(c.icon)}</span>${escapeHtml(c.name)}</button>`).join('');
+      box.querySelectorAll('.cat-chip').forEach(b => b.onclick = () => {
+        entryCategoryId = b.dataset.id;
+        box.querySelectorAll('.cat-chip').forEach(x => x.setAttribute('aria-pressed', x === b));
+      });
     }
 
     function openManualModal() {
       document.getElementById('modalTitle').textContent = 'Dodaj wpis ręcznie';
       document.getElementById('editEntryId').value = '';
-      fillCategorySelect(activeCategories(categories)[0].id);
-      document.getElementById('entryDate').value = localDateStr();
-      document.getElementById('entryTime').value = '10:00';
+      document.getElementById('deleteEntryBtn').hidden = true;
+      fillCategoryChips(activeCategories(categories)[0].id);
+      const def = manualDefaults(new Date());
+      document.getElementById('entryDate').value = def.date;
+      document.getElementById('entryTime').value = def.time;
       document.getElementById('entryHours').value = 1;
       document.getElementById('entryMinutes').value = 0;
       document.getElementById('entryNoteInput').value = '';
@@ -1669,7 +1787,8 @@
       if (!e) return;
       document.getElementById('modalTitle').textContent = 'Edytuj wpis';
       document.getElementById('editEntryId').value = e.id;
-      fillCategorySelect(e.category);
+      document.getElementById('deleteEntryBtn').hidden = false;
+      fillCategoryChips(e.category);
       document.getElementById('entryDate').value = e.date;
       document.getElementById('entryTime').value = new Date(e.startTs).toTimeString().slice(0, 5);
       document.getElementById('entryHours').value = Math.floor(e.durationSec / 3600);
@@ -1681,7 +1800,7 @@
 
     function saveModalEntry() {
       const id = document.getElementById('editEntryId').value;
-      const category = document.getElementById('entryCategory').value;
+      const category = entryCategoryId;
       const date = document.getElementById('entryDate').value || localDateStr();
       const time = document.getElementById('entryTime').value || '10:00';
       const h = parseInt(document.getElementById('entryHours').value || '0', 10);
@@ -1709,17 +1828,23 @@
 
     // Panel „Kategorie”
     let newCatColor = CATEGORY_COLORS[0];
+    let editingCatId = null;
+    const ICON_HINTS = ['⚽', '📚', '🛒', '🚗', '🍳', '🐶', '💪', '🎮'];
 
     function renderCategoryList() {
       document.getElementById('categoryList').innerHTML = activeCategories(categories).map(c => `
         <div class="cat-row">
-          <div class="cat-icon" style="--cat-color:${c.color}">${escapeHtml(c.icon)}</div>
-          <div class="cat-row-name">${escapeHtml(c.name)}</div>
+          <button class="cat-row-edit" style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;" onclick="editCategory('${c.id}')" aria-label="Edytuj kategorię: ${escapeHtml(c.name)}">
+            <div class="cat-icon" style="--cat-color:${c.color}">${escapeHtml(c.icon)}</div>
+            <div class="cat-row-name">${escapeHtml(c.name)}</div>
+          </button>
           ${canDelete(categories, c.id, activeSession)
             ? `<button class="mini-btn" onclick="removeCategory('${c.id}')" aria-label="Usuń kategorię: ${escapeHtml(c.name)}">🗑️</button>`
             : `<button class="mini-btn blocked" aria-label="Usuń kategorię: ${escapeHtml(c.name)}" onclick="alert('${activeSession && activeSession.category === c.id ? 'Zatrzymaj stoper, aby usunąć tę kategorię.' : 'Musi zostać co najmniej jedna kategoria.'}')">🗑️</button>`}
         </div>`).join('');
-      const colors = freeColors(categories);
+      let colors = freeColors(categories, editingCatId);
+      const own = editingCatId && catById(categories, editingCatId).color;
+      if (own && !colors.includes(own)) colors = [own, ...colors];
       if (!colors.includes(newCatColor)) newCatColor = colors[0];
       document.getElementById('newCatColors').innerHTML = colors.map(col =>
         `<div class="swatch ${col === newCatColor ? 'selected' : ''}" style="background:${col}" onclick="pickCatColor('${col}')"></div>`).join('');
@@ -1727,19 +1852,32 @@
 
     function pickCatColor(col) { newCatColor = col; renderCategoryList(); }
 
+    function setCategoryForm(cat) {
+      editingCatId = cat ? cat.id : null;
+      document.getElementById('newCatName').value = cat ? cat.name : '';
+      document.getElementById('newCatIcon').value = cat ? cat.icon : '';
+      if (cat) newCatColor = cat.color;
+      document.getElementById('addCategoryBtn').textContent = cat ? 'Zapisz zmiany' : 'Dodaj kategorię';
+      document.getElementById('cancelCategoryEditBtn').style.display = cat ? '' : 'none';
+      renderCategoryList();
+    }
+    function editCategory(id) { setCategoryForm(catById(categories, id)); }
+    function cancelCategoryEdit() { setCategoryForm(null); }
+
     function addCategoryFromForm() {
       const nameEl = document.getElementById('newCatName');
       const iconEl = document.getElementById('newCatIcon');
       const name = nameEl.value.trim();
       if (!name) { nameEl.focus(); return; }
-      const next = addCategory(categories, name, iconEl.value.trim() || '🏷️', newCatColor, Date.now());
+      const icon = iconEl.value.trim() || '🏷️';
+      const next = editingCatId
+        ? updateCategory(categories, editingCatId, { name, icon, color: newCatColor })
+        : addCategory(categories, name, icon, newCatColor, Date.now());
       if (!next) { alert(`Kategoria „${name}” już jest.`); nameEl.focus(); return; }
       categories = next;
-      nameEl.value = '';
-      iconEl.value = '';
       saveCategories();
       renderAll();
-      renderCategoryList();
+      setCategoryForm(null);
     }
 
     function removeCategory(id) {
@@ -1751,7 +1889,7 @@
       if (!categories.some(c => c.id === statsFilter)) statsFilter = 'all';
       saveCategories();
       renderAll();
-      renderCategoryList();
+      if (editingCatId === id) setCategoryForm(null); else renderCategoryList();
     }
 
     function renderAll() {
@@ -1805,7 +1943,9 @@
     }
 
     async function importBackup(file) {
-      const parsed = parseBackup(await file.text());
+      let text;
+      try { text = await file.text(); } catch { alert('Nie udało się odczytać pliku.'); return; }
+      const parsed = parseBackup(text);
       if (parsed.error) { alert(parsed.error); return; }
       const merged = mergeBackup({ entries, categories, activeSession }, parsed);
       const summary = importSummary(merged.addedEntries, merged.addedCategories);
@@ -1843,8 +1983,13 @@
     document.getElementById('openManualBtn').onclick = openManualModal;
     document.getElementById('closeModalBtn').onclick = closeSheet;
     document.getElementById('saveEntryBtn').onclick = saveModalEntry;
+    document.getElementById('deleteEntryBtn').onclick = () => {
+      const id = document.getElementById('editEntryId').value;
+      closeSheet();
+      deleteEntry(id);
+    };
     document.getElementById('menuCategoriesBtn').onclick = () => {
-      renderCategoryList();
+      setCategoryForm(null);
       switchSheet('categoriesModal');
     };
     document.getElementById('closeCategoriesBtn').onclick = closeSheet;
@@ -1855,6 +2000,8 @@
     const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
     if (capApp) capApp.addListener('backButton', () => document.querySelector('.modal-backdrop.open') ? closeSheet() : capApp.exitApp());
     document.getElementById('addCategoryBtn').onclick = addCategoryFromForm;
+    document.getElementById('cancelCategoryEditBtn').onclick = cancelCategoryEdit;
+    document.getElementById('iconHints').innerHTML = ICON_HINTS.map(e => `<button type="button" class="mini-btn" style="flex:1;min-width:0;height:40px;padding:0;" onclick="document.getElementById('newCatIcon').value='${e}'">${e}</button>`).join('');
     if (!DEMO) document.getElementById('seedDemoBtn').remove();
     else document.getElementById('seedDemoBtn').onclick = () => {
       entries = generateDemoEntries();
@@ -1883,6 +2030,7 @@
         document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         statsRange = btn.dataset.range;
+        statsOffset = 0;
         selectedBarIdx = null;
         renderStats();
       };
@@ -1891,10 +2039,19 @@
     document.querySelectorAll('.mode-btn').forEach(btn => {
       btn.onclick = () => {
         statsMode = btn.dataset.mode;
+        statsOffset = 0;
         selectedBarIdx = null;
         renderStats();
       };
     });
+
+    function shiftPeriod(n) {
+      statsOffset = Math.min(0, statsOffset + n);
+      selectedBarIdx = null;
+      renderStats();
+    }
+    document.getElementById('periodPrev').onclick = () => shiftPeriod(-1);
+    document.getElementById('periodNext').onclick = () => shiftPeriod(1);
 
     // Live ticker
     setInterval(() => {
