@@ -17,7 +17,7 @@ The walkthrough screenshots in `site/img/` were captured with Playwright from `/
 
 ## Architecture: one source, three outputs
 On every push to `main`, `app/` is turned into:
-1. **APK** (`.github/workflows/build-apk.yml`). CI generates the Capacitor project from scratch (`npm init`, `cap init --web-dir=app`, `cap add android`). `android/` and `package.json` are never committed. CI sets the version to `0.1.<run_number>` in the app, the APK `versionCode`/`versionName` and the release tag `v0.1.<run_number>`. It then publishes a GitHub Release with `MojCzas.apk`. The stable download URL is `releases/latest/download/MojCzas.apk`. To bump the minor version, edit `VERSION:` in the workflow.
+1. **APK** (`.github/workflows/build-apk.yml`). CI generates the Capacitor project from scratch (`npm init`, `cap init --web-dir=app`, `cap add android`). `android/` and `package.json` are never committed. CI computes the version as the highest existing release tag `v<SERIES>.<n>` plus 1 (`.0` if there is none). The version goes into the app, the APK `versionName` and the release tag. `versionCode` is `run_number`, so it always increases. CI then publishes a GitHub Release with `MojCzas.apk`. The stable download URL is `releases/latest/download/MojCzas.apk`. To start a new series, edit `SERIES:` in the workflow. Builds are serialized (`concurrency`). Pushes touching only `**.md`, `site/**` or `pages.yml` do not build an APK.
 2. **GitHub Pages** (`.github/workflows/pages.yml`). It serves `site/` (landing page with walkthrough) plus a copy of `app/` at `/demo` with `DEMO = true`.
 3. **PWA**: `sw.js` is network-first with a cache fallback for offline use.
 

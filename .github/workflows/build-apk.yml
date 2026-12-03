@@ -12,14 +12,28 @@ on:
 permissions:
   contents: write
 
+# Kolejne buildy po sobie, żeby dwa nie dostały tego samego numeru wersji
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
     env:
       ANDROID_USER_HOME: ${{ github.workspace }}/.android-home
-      VERSION: 0.1.${{ github.run_number }}
+      SERIES: '0.1'   # podbij ręcznie dla nowej serii (np. 0.2 => v0.2.0)
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
+
+      # Następny numer po ostatnim wydaniu serii (brak wydań => .0)
+      - name: Compute version
+        run: |
+          last=$(gh release list --limit 1000 --json tagName \
+            -q '[.[].tagName | ltrimstr("v" + env.SERIES + ".") | select(test("^[0-9]+$")) | tonumber] | max // -1')
+          echo "VERSION=$SERIES.$((last + 1))" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v4
         with:
@@ -50,10 +64,8 @@ jobs:
       - name: Build APK
         run: cd android && ./gradlew assembleDebug
 
-      # Każdy push na main = nowe wydanie; /releases/latest/download/MojCzas.apk wskazuje najnowsze
+      # Każdy push na main (poza dokumentacją) = nowe wydanie; /releases/latest/download/MojCzas.apk wskazuje najnowsze
       - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk MojCzas.apk
           git log -1 --format=%B > notes.md
