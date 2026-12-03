@@ -30,3 +30,8 @@ On every push to `main`, `app/` is turned into:
 - Data lives in `localStorage` (keys `moj_czas_entries_v1`, `moj_czas_active_v1`, `moj_czas_theme_v1`). Renaming the keys or changing the entry shape (`{id, category, date, startTs, durationSec, note}`) without a migration silently drops history.
 - Updates install over the old APK only if the signature and app id match. Do not change the app id `pl.mojczas.tracker` or the signing setup. The secret `ANDROID_DEBUG_KEYSTORE` (base64 PKCS12, alias `androiddebugkey`, password `android`) is installed as the Gradle debug keystore via `ANDROID_USER_HOME`. If the key changes, users must uninstall, and uninstalling erases their data.
 - Always access storage through `store`, never `localStorage` directly, so demo mode stays non-persistent.
+
+## Git workflow (GitHub Flow)
+- `main` is the only permanent branch and must always be deployable to production.
+- Every task or fix gets its own branch (`feature/*`, `fix/*`) and a PR to `main`. Never push to `main` directly. Do not merge without the owner's approval.
+- Every merge that touches `app/` publishes the next `v0.1.<n>` APK release, so land each milestone (e.g. `v0.1.6`) as a single squash-merged PR.
