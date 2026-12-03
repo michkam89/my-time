@@ -854,6 +854,12 @@
       return cats.concat({ id: newCategoryId(cats, now), name: name.trim(), icon, color });
     }
 
+    // Kolory palety niezajęte przez żadną kategorię (zarchiwizowane też są w statystykach); brak wolnych → cała paleta
+    function freeColors(cats) {
+      const free = CATEGORY_COLORS.filter(col => !cats.some(c => c.color === col));
+      return free.length ? free : CATEGORY_COLORS;
+    }
+
     // Aktywne + pozostałe kategorie z podanych id (zarchiwizowane w kolejności listy, nieznane na końcu)
     function statsCategories(cats, ids) {
       const want = new Set(ids);
@@ -1446,7 +1452,9 @@
             ? `<button class="mini-btn" onclick="removeCategory('${c.id}')" title="Usuń">🗑️</button>`
             : `<button class="mini-btn blocked" onclick="alert('${activeSession && activeSession.category === c.id ? 'Zatrzymaj stoper, aby usunąć tę kategorię.' : 'Musi zostać co najmniej jedna kategoria.'}')">🗑️</button>`}
         </div>`).join('');
-      document.getElementById('newCatColors').innerHTML = CATEGORY_COLORS.map(col =>
+      const colors = freeColors(categories);
+      if (!colors.includes(newCatColor)) newCatColor = colors[0];
+      document.getElementById('newCatColors').innerHTML = colors.map(col =>
         `<div class="swatch ${col === newCatColor ? 'selected' : ''}" style="background:${col}" onclick="pickCatColor('${col}')"></div>`).join('');
     }
 
