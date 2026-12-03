@@ -26,7 +26,7 @@
 2. Filtr statystyk ustawiony na kategorię, która potem zostaje całkowicie usunięta → filtr wraca do `all` (Task 3).
 3. Formularz „Dodaj ręcznie” ma dziś na sztywno `'dziecko'` → domyślnie pierwsza aktywna (Task 2).
 4. Dwie kategorie dodane w tej samej milisekundzie / nazwa identyczna z zarchiwizowaną → różne `id` (test w Task 1).
-5. Uszkodzony JSON pod `moj_czas_categories_v1` (albo pusta tablica) → wracają domyślne, aplikacja startuje (test w Task 1).
+5. Uszkodzony JSON, pusta tablica, `[null]` albo same zarchiwizowane pod `moj_czas_categories_v1` → aplikacja startuje z co najmniej jedną aktywną kategorią, zarchiwizowane zostają (test w Task 1).
 
 ---
 
@@ -41,7 +41,7 @@
 - `UNKNOWN_CATEGORY = {id: '', name: 'Nieznana', icon: '❓', color: '#9CA3AF'}`
 - `CATEGORY_COLORS: string[]` — 10 kolorów: 5 obecnych + `#EF4444`, `#06B6D4`, `#84CC16`, `#F97316`, `#64748B`
 - `escapeHtml(s: string) → string` — `& < > " '`
-- `loadCategories(raw: string|null) → Array` — poprawna niepusta tablica → ona; wpp. kopia `DEFAULT_CATEGORIES`
+- `loadCategories(raw: string|null) → Array` — z tablicy zostają elementy ze stringowym `id`; pusto / błąd parsowania → kopie (`.map(c => ({...c}))`) `DEFAULT_CATEGORIES`; brak aktywnej → kopie domyślnych + zapisane o `id` spoza domyślnych
 - `activeCategories(cats) → Array` — bez `archived`
 - `catById(cats, id) → cat` — także zarchiwizowane; brak → `{...UNKNOWN_CATEGORY, id}`
 - `newCategoryId(cats, now: number) → string` — `'c-' + now.toString(36)`, z sufiksem `-2`, `-3`… gdy zajęte
@@ -51,7 +51,8 @@
 
 - [ ] **Step 1: Testy (FAIL)** — `tests/categories.test.mjs`:
   - `loadCategories(null)`, `loadCategories('xx')`, `loadCategories('[]')` → `id`-y `['dziecko','budowa','dom','praca','inne']`; wynik nie jest tym samym obiektem co `DEFAULT_CATEGORIES`.
-  - `loadCategories(JSON.stringify([{id:'a',name:'A',icon:'x',color:'#000'}]))` → długość 1.
+  - `loadCategories(JSON.stringify([{id:'a',name:'A',icon:'x',color:'#000'}]))` → długość 1; `loadCategories('[null]')` → domyślne.
+  - `loadCategories(JSON.stringify([{id:'x',name:'X',icon:'x',color:'#000',archived:true}]))` → 5 domyślnych + zarchiwizowana `x` (długość 6).
   - `catById(cats, 'inne').name === 'Inne'`; zarchiwizowana jest znajdowana; `catById(cats, 'zzz')` → `{name:'Nieznana', icon:'❓', id:'zzz'}`.
   - `newCategoryId([{id:'c-'+(5).toString(36)}], 5) === 'c-5-2'`; z pustą listą → `'c-5'`.
   - `deleteCategory`: z wpisem `{category:'praca'}` → `praca` ma `archived: true`, długość bez zmian; bez wpisów → `praca` usunięta; wejście niezmienione.
@@ -72,10 +73,10 @@
 - Produces: `let categories`, `const CATEGORIES_KEY = 'moj_czas_categories_v1'`, `saveCategories()` (zapis przez `store`), `fillCategorySelect(selectedId)`.
 
 - [ ] **Step 1:** Init: `categories = loadCategories(store.getItem(CATEGORIES_KEY))`, a gdy klucza nie było → od razu `saveCategories()`. Usuń `CATEGORIES`.
-- [ ] **Step 2:** Licznik: `activeCategories(categories)`; `span-2` na ostatnim kafelku, gdy liczba nieparzysta. `renderTimerUI`, historia, „top” w słupkach: `catById`. Dla `totals` w `renderCategories` użyj `(totals[x] || 0)` przy dodawaniu sesji.
+- [ ] **Step 2:** Licznik: `activeCategories(categories)`; `span-2` na ostatnim kafelku, gdy liczba nieparzysta. `renderTimerUI`, historia, „top” w słupkach: `catById`. Dla `totals` w `renderCategories` użyj `(totals[x] || 0)` przy dodawaniu sesji. „Dzisiaj” i procenty kafelków liczone od całego dzisiejszego czasu (także zarchiwizowanych), więc przy archiwalnym czasie dziś procenty sumują się poniżej 100% — świadomie.
 - [ ] **Step 3:** `renderStats`: jedna lista `cats = statsCategories(categories, [...ids z catTotals > 0, ...ids z prevTotals > 0, statsFilter])` (pomiń `'all'`), używana przez donut, legendę, pigułki i słupki; kafelek „Łącznie” przez `catById`.
 - [ ] **Step 4:** `fillCategorySelect(selectedId)`: opcje = aktywne + `catById(selectedId)`, jeśli nie ma go wśród aktywnych; wybrana `selectedId`. `openManualModal` → `fillCategorySelect(activeCategories(categories)[0].id)`, `openEditModal` → `fillCategorySelect(e.category)`. Usuń statyczne wypełnianie z `:1324`.
-- [ ] **Step 5:** `escapeHtml` przy każdym `name`/`icon` w `innerHTML` (siatka, historia, legenda, pigułki, kafelek, szczegół słupka, `<option>`). Etykieta aktywnej sesji ustawiana przez `textContent` nie wymaga escapowania.
+- [ ] **Step 5:** `escapeHtml` przy każdym `name`/`icon` w `innerHTML` (siatka, historia, legenda, pigułki, kafelek, szczegół słupka, `<option>`) oraz przy `e.note` w historii (`:1243`, przy okazji). Etykieta aktywnej sesji ustawiana przez `textContent` nie wymaga escapowania.
 - [ ] **Step 6:** `CLAUDE.md`: klucz `moj_czas_categories_v1` w liście kluczy (sekcja „Never break user data on phones”) z dopiskiem, że wpis wskazuje kategorię przez `id`, więc `id` nie wolno zmieniać ani ponownie używać; w opisie testów dopisz blok `// <categories-core>`.
 - [ ] **Step 7: Weryfikacja:** testy PASS. `python3 -m http.server 8000 -d app`, w Playwright: (a) czysty `localStorage` + wpisy v0.1.6 (`moj_czas_entries_v1` z kategoriami `praca`, `inne`) → po starcie istnieje `moj_czas_categories_v1` z 5 kategoriami, historia i statystyki jak przed zmianą, 5 kafelków, „Inne” na całą szerokość; (b) wpis z `category:'zzz'` → w historii `❓ Nieznana`.
 - [ ] **Step 8: Commit** `Kategorie: aplikacja czyta listę z store (migracja bez zmian we wpisach)`
@@ -86,7 +87,7 @@
 
 **Interfaces:** Consumes: Task 1 + `categories`, `saveCategories()`, `renderAll()`.
 
-- [ ] **Step 1:** Markup: przycisk `⚙️` `#categoriesBtn` przed `💾`; modal `#categoriesModal` (ten sam `modal-backdrop`/`modal-sheet`): nagłówek `Kategorie` + ✕, `#categoryList`, pole `#newCatName` (wymagane, `maxlength="24"`), `#newCatIcon` (`maxlength="8"`, placeholder `🙂`), `#newCatColors` (10 kółek z `CATEGORY_COLORS`, zaznaczone pierwsze), przycisk `Dodaj kategorię`.
+- [ ] **Step 1:** Markup: przycisk `⚙️` `#categoriesBtn` przed `💾`; modal `#categoriesModal` (ten sam `modal-backdrop`/`modal-sheet`): nagłówek `Kategorie` + ✕, `#categoryList`, pole `#newCatName` (wymagane, `maxlength="24"`), `#newCatIcon` (`maxlength="16"`, emoji ZWJ), placeholder `🙂`), `#newCatColors` (10 kółek z `CATEGORY_COLORS`, zaznaczone pierwsze), przycisk `Dodaj kategorię`.
 - [ ] **Step 2:** `renderCategoryList()`: wiersz na aktywną kategorię (ikona, nazwa, 🗑️ `disabled` gdy `!canDelete(...)`). Wywoływane przy otwarciu panelu i po każdej zmianie.
 - [ ] **Step 3:** Dodawanie: pusta nazwa (po `trim`) → nic nie zapisuje, pole dostaje fokus; pusta ikona → `🏷️`. `{id: newCategoryId(categories, Date.now()), name, icon, color}` na koniec listy → `saveCategories(); renderAll(); renderCategoryList()`, wyczyść pola.
 - [ ] **Step 4:** Usuwanie: `confirm(...)` z tekstem z Global Constraints → `categories = deleteCategory(categories, entries, id)`; jeśli `statsFilter` nie ma już w `categories` → `'all'`; zapis + render.
@@ -96,7 +97,7 @@
 
 ### Task 4: Strona, zrzuty, PR
 
-- [ ] **Step 1:** `.github/scripts/assemble-site.sh`, zrzuty Playwright z `/demo/` (390×780, jasny motyw, Noto Color Emoji): odśwież `site/img/1-licznik.png` (⚙️ w nagłówku) i dodaj `site/img/7-kategorie.png` (otwarty panel). `site/index.html`: nowy krok `7. Własne kategorie` — „⚙️ dodaje kategorie z własną ikoną i kolorem. Usunięta kategoria zostaje w historii i statystykach.”; jeśli lista funkcji (`:49` okolice) wymienia kategorie, dopisz „własne kategorie”.
+- [ ] **Step 1:** `.github/scripts/assemble-site.sh`, zrzuty Playwright z `/demo/` (390×780, jasny motyw, Noto Color Emoji): odśwież wszystkie `site/img/1-*.png`…`6-*.png` (⚙️ w nagłówku) i dodaj `site/img/7-kategorie.png` (otwarty panel). `site/index.html`: nowy krok `7. Własne kategorie` — „⚙️ dodaje kategorie z własną ikoną i kolorem. Usunięta kategoria zostaje w historii i statystykach.”; `:47` zmień na „Stoper na żywo dla 5 domyślnych kategorii i dowolnej liczby własnych”.
 - [ ] **Step 2:** `TZ=Europe/Warsaw node --test tests/` → PASS; `grep -c "const DEMO = false;" app/index.html` → `1`; `grep -c "const APP_VERSION = 'dev';" app/index.html` → `1`.
 - [ ] **Step 3: Commit** `Strona: krok o własnych kategoriach i nowe zrzuty`
 - [ ] **Step 4:** Push `feature/categories-v0.1.7`, PR do `main` z `Closes #5`, opis + zrzut panelu. `tests` zielone, podgląd `…/pr-preview/pr-<n>/demo/` działa (panel otwiera się). Merge tylko po akceptacji właściciela (squash).
