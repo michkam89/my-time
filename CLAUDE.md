@@ -3,7 +3,7 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## What this is
-"Mój Czas": an Android time tracker. All UI and docs are in Polish. It has no build tooling, no package.json and no linter. The only tests cover the pure stats functions in the `// <stats-core>` block of `app/index.html`: `TZ=Europe/Warsaw node --test tests/*.test.mjs` (Node 22+, no dependencies). The whole app lives in `app/index.html` (inline CSS + JS), plus PWA files (`manifest.json`, `sw.js`, icons).
+"Mój Czas": an Android time tracker. All UI and docs are in Polish. It has no build tooling, no package.json and no linter. The only tests cover the pure functions in the `// <stats-core>` and `// <categories-core>` blocks of `app/index.html`: `TZ=Europe/Warsaw node --test tests/*.test.mjs` (Node 22+, no dependencies). The whole app lives in `app/index.html` (inline CSS + JS), plus PWA files (`manifest.json`, `sw.js`, icons).
 
 ## Local preview
 ```bash
@@ -27,7 +27,8 @@ Tests (`.github/workflows/tests.yml`, check `tests`) run on every PR and on push
 - `versionCode N` / `versionName "..."` in the generated `android/app/build.gradle`
 
 ## Never break user data on phones
-- Data lives in `localStorage` (keys `moj_czas_entries_v1`, `moj_czas_active_v1`, `moj_czas_theme_v1`). Renaming the keys or changing the entry shape (`{id, category, date, startTs, durationSec, note}`) without a migration silently drops history.
+- Data lives in `localStorage` (keys `moj_czas_entries_v1`, `moj_czas_active_v1`, `moj_czas_theme_v1`, `moj_czas_categories_v1`). Renaming the keys or changing the entry shape (`{id, category, date, startTs, durationSec, note}`) or the category shape (`{id, name, icon, color, archived?}`) without a migration silently drops history.
+- Entries point to their category by `id`. Never change or reuse a category `id`; deleting a category that has entries only sets `archived: true`. The 5 default ids (`dziecko`, `budowa`, `dom`, `praca`, `inne`) are what pre-v0.1.7 entries use.
 - Updates install over the old APK only if the signature and app id match. Do not change the app id `pl.mojczas.tracker` or the signing setup. The secret `ANDROID_DEBUG_KEYSTORE` (base64 PKCS12, alias `androiddebugkey`, password `android`) is installed as the Gradle debug keystore via `ANDROID_USER_HOME`. If the key changes, users must uninstall, and uninstalling erases their data.
 - Always access storage through `store`, never `localStorage` directly, so demo mode stays non-persistent.
 
