@@ -662,6 +662,13 @@
     }
 
     /* Modal */
+    .mrow { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:11px 2px; border-bottom:1px solid var(--border); font-size:14px; }
+    .mrow:last-child { border-bottom:none; }
+    button.mrow { width:100%; background:none; border-left:0; border-right:0; border-top:0; color:inherit; font:inherit; font-size:14px; text-align:left; cursor:pointer; }
+    .seg { display:flex; background:var(--surface-variant); border-radius:10px; padding:2px; flex-shrink:0; }
+    .seg button { border:0; background:none; color:var(--on-surface-muted); font:inherit; font-size:12px; padding:5px 8px; border-radius:8px; cursor:pointer; }
+    .seg button[aria-pressed="true"] { background:var(--surface); color:var(--on-surface); font-weight:700; box-shadow:0 1px 2px #0002; }
+    .lbtn { border:1px solid var(--border); background:none; color:var(--on-surface); border-radius:9px; padding:5px 9px; font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -710,10 +717,7 @@
       <div class="app-subtitle" id="todayDateLabel">Dzisiaj</div>
     </div>
     <div class="header-actions">
-      <button class="icon-btn" id="installBtn" title="Zainstaluj na ekranie głównym" aria-label="Zainstaluj na ekranie głównym" style="display:none;">📲</button>
-      <button class="icon-btn" id="categoriesBtn" title="Kategorie" aria-label="Kategorie">⚙️</button>
-      <button class="icon-btn" id="exportBtn" title="Eksportuj kopię JSON" aria-label="Eksportuj kopię JSON">💾</button>
-      <button class="icon-btn" id="themeBtn" title="Zmień motyw" aria-label="Zmień motyw">🌓</button>
+      <button class="icon-btn" id="menuBtn" aria-label="Menu">⋯</button>
     </div>
   </header>
 
@@ -800,6 +804,23 @@
   </nav>
 
   <!-- Manual / Edit Modal -->
+  <div class="modal-backdrop" id="menuModal">
+    <div class="modal-sheet">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3>Menu</h3>
+        <button class="mini-btn" id="closeMenuBtn" aria-label="Zamknij">✕</button>
+      </div>
+      <button class="mrow" id="menuCategoriesBtn"><span>🏷️ Kategorie</span><span style="color:var(--on-surface-muted)">›</span></button>
+      <div class="mrow"><span>🌓 Motyw</span><span class="seg" id="themeSeg">
+        <button data-theme-choice="system">Systemowy</button><button data-theme-choice="light">Jasny</button><button data-theme-choice="dark">Ciemny</button>
+      </span></div>
+      <div class="mrow"><span>💾 Kopia zapasowa</span><span style="display:flex;gap:5px">
+        <button class="lbtn" id="exportBtnMenu">Eksportuj</button><button class="lbtn" id="importBtnMenu">Importuj</button>
+      </span></div>
+      <button class="mrow" id="installRow" style="display:none;"><span>📲 Zainstaluj na ekranie głównym</span><span style="color:var(--on-surface-muted)">›</span></button>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="categoriesModal">
     <div class="modal-sheet">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
@@ -1517,6 +1538,13 @@
       if (history.state && history.state.sheet) history.back(); else closeSheets();
     }
 
+    // Menu → inny arkusz bez nowego wpisu historii: „wstecz” zamyka wszystko jednym krokiem
+    function switchSheet(toId) {
+      closeSheets();
+      document.getElementById(toId).classList.add('open');
+      history.replaceState({ sheet: toId }, '');
+    }
+
     function fillCategorySelect(selectedId) {
       const opts = activeCategories(categories);
       if (!opts.some(c => c.id === selectedId)) opts.push(catById(categories, selectedId));
@@ -1639,15 +1667,26 @@
     document.getElementById('appVersion').textContent = DEMO ? 'Wersja demo' : `Wersja ${APP_VERSION}`;
     document.getElementById('todayDateLabel').textContent = new Date().toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' });
 
-    const savedTheme = store.getItem(THEME_KEY) || 'light';
-    document.documentElement.setAttribute('data-theme', savedTheme);
-    document.getElementById('themeBtn').onclick = () => {
-      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
-      store.setItem(THEME_KEY, next);
-    };
+    const darkMq = matchMedia('(prefers-color-scheme: dark)');
+    function applyTheme() {
+      const choice = store.getItem(THEME_KEY);
+      const dark = choice === 'dark' || (choice !== 'light' && darkMq.matches);
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      document.querySelector('meta[name=theme-color]').setAttribute('content', dark ? '#0E1117' : '#F6F7FB');
+      const active = choice === 'light' || choice === 'dark' ? choice : 'system';
+      document.querySelectorAll('[data-theme-choice]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeChoice === active)));
+    }
+    function setTheme(choice) {
+      store.setItem(THEME_KEY, choice);
+      applyTheme();
+    }
+    darkMq.addEventListener('change', applyTheme);
+    document.querySelectorAll('[data-theme-choice]').forEach(b => { b.onclick = () => setTheme(b.dataset.themeChoice); });
+    applyTheme();
+    document.getElementById('menuBtn').onclick = () => openSheet('menuModal');
+    document.getElementById('closeMenuBtn').onclick = closeSheet;
 
-    document.getElementById('exportBtn').onclick = () => {
+    document.getElementById('exportBtnMenu').onclick = () => {
       const blob = new Blob([JSON.stringify({ entries, categories }, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1671,9 +1710,9 @@
     document.getElementById('openManualBtn').onclick = openManualModal;
     document.getElementById('closeModalBtn').onclick = closeSheet;
     document.getElementById('saveEntryBtn').onclick = saveModalEntry;
-    document.getElementById('categoriesBtn').onclick = () => {
+    document.getElementById('menuCategoriesBtn').onclick = () => {
       renderCategoryList();
-      openSheet('categoriesModal');
+      switchSheet('categoriesModal');
     };
     document.getElementById('closeCategoriesBtn').onclick = closeSheet;
     window.addEventListener('popstate', closeSheets);
@@ -1741,7 +1780,7 @@
       e.preventDefault();
       if (DEMO) return;
       deferredPrompt = e;
-      const btn = document.getElementById('installBtn');
+      const btn = document.getElementById('installRow');
       btn.style.display = 'flex';
       btn.onclick = async () => {
         if (!deferredPrompt) return;
