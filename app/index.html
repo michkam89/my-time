@@ -686,7 +686,7 @@
     <section id="tab-history" class="tab-view">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <span style="font-size:13px;color:var(--on-surface-muted);">Zapisane sesje</span>
-        <button class="pill" id="seedDemoBtn">Załaduj przykładowe 7 dni</button>
+        <button class="pill" id="seedDemoBtn">Załaduj przykładowe dane</button>
       </div>
       <div id="historyList"></div>
       <div id="appVersion" style="text-align:center;font-size:12px;color:var(--on-surface-muted);margin-top:16px;"></div>
@@ -922,13 +922,26 @@
         { cat: 'dom', hour: 19, mins: 50, note: 'Zakupy i sprzątanie' },
         { cat: 'inne', hour: 21, mins: 40, note: 'Książka / odpoczynek' }
       ];
-      for (let d = 6; d >= 0; d--) {
+      // Od 1 stycznia poprzedniego roku (porównania roczne mają pełne dane); deterministyczna zmienność: tydzień, sezon, weekend
+      const season = {
+        praca: m => m === 7 ? 0.3 : m === 11 ? 0.8 : 1,
+        budowa: m => m >= 4 && m <= 8 ? 1.6 : m === 11 || m <= 1 ? 0.4 : 1,
+        dziecko: m => m >= 5 && m <= 7 ? 1.4 : 1
+      };
+      const firstDay = new Date(now.getFullYear() - 1, 0, 1);
+      for (let d = Math.round((now - firstDay) / 86400000); d >= 0; d--) {
         const dt = new Date(now);
         dt.setDate(now.getDate() - d);
         const dateStr = localDateStr(dt);
+        const weekend = dt.getDay() === 0 || dt.getDay() === 6;
         samples.forEach((s, idx) => {
           if (d === 0 && s.hour > now.getHours()) return;
-          const factor = 0.75 + ((d + idx) % 4) * 0.18;
+          if (weekend && s.cat === 'praca') return;
+          if (d > 0 && (d + idx) % 9 === 0) return;
+          const factor = (0.75 + ((d + idx) % 4) * 0.18)
+            * (season[s.cat] ? season[s.cat](dt.getMonth()) : 1)
+            * (weekend && s.cat === 'dziecko' ? 1.5 : 1)
+            * (0.85 + 0.3 * Math.sin(d / 11));
           const durSec = Math.round(s.mins * 60 * factor);
           const startTs = new Date(`${dateStr}T${String(s.hour).padStart(2, '0')}:15:00`).getTime();
           list.push({

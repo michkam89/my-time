@@ -22,7 +22,7 @@ Tests (`.github/workflows/tests.yml`, check `tests`) run on every PR and on push
 3. **PWA**: `sw.js` is network-first with a cache fallback for offline use.
 
 ## Load-bearing strings: CI seds them and fails via `grep -q` if they change
-- `const DEMO = false;` in `app/index.html`. With `DEMO` on, `store` is an in-memory shim instead of `localStorage`, sample data is seeded, the "Załaduj przykładowe 7 dni" button is shown, and no SW or install prompt is registered. The real app starts empty.
+- `const DEMO = false;` in `app/index.html`. With `DEMO` on, `store` is an in-memory shim instead of `localStorage`, sample data is seeded, the "Załaduj przykładowe dane" button is shown, and no SW or install prompt is registered. The real app starts empty.
 - `const APP_VERSION = 'dev';` in `app/index.html`
 - `versionCode N` / `versionName "..."` in the generated `android/app/build.gradle`
 
