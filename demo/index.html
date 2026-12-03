@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#4F46E5" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -19,11 +19,13 @@
       --on-surface: #181B24;
       --on-surface-muted: #5E6475;
       --primary: #4F46E5;
+      --on-primary: #FFFFFF;
       --primary-container: #E0E7FF;
       --on-primary-container: #1E1B4B;
       --border: #E2E6F0;
       --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
       --danger: #DC2626;
+      --inverse-primary: #A5B4FC;
       --safe-top: env(safe-area-inset-top, 12px);
       --safe-bottom: env(safe-area-inset-bottom, 12px);
     }
@@ -34,11 +36,13 @@
       --on-surface: #F1F5F9;
       --on-surface-muted: #94A3B8;
       --primary: #818CF8;
+      --on-primary: #1E1B4B;
       --primary-container: #262A4D;
       --on-primary-container: #E0E7FF;
       --border: #283042;
       --shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
       --danger: #F87171;
+      --inverse-primary: #4F46E5;
     }
     * {
       box-sizing: border-box;
@@ -54,7 +58,7 @@
       display: flex;
       flex-direction: column;
       padding-top: var(--safe-top);
-      padding-bottom: calc(74px + var(--safe-bottom));
+      padding-bottom: calc(124px + var(--safe-bottom));
       transition: background 0.2s, color 0.2s;
     }
     header {
@@ -94,6 +98,7 @@
       cursor: pointer;
     }
     .icon-btn:active { transform: scale(0.95); }
+    :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
     main {
       padding: 6px 16px 24px;
@@ -172,7 +177,6 @@
       color: var(--on-surface);
       font-size: 14px;
       margin-bottom: 12px;
-      outline: none;
     }
     .timer-controls {
       display: grid;
@@ -198,7 +202,7 @@
     }
     .btn-primary {
       background: var(--primary);
-      color: #FFFFFF;
+      color: var(--on-primary);
     }
     .btn:disabled {
       opacity: 0.45;
@@ -223,6 +227,10 @@
       gap: 11px;
     }
     .cat-card {
+      font: inherit;
+      color: inherit;
+      text-align: left;
+      width: 100%;
       background: var(--surface);
       border: 1.5px solid var(--border);
       border-radius: 20px;
@@ -259,28 +267,33 @@
       font-weight: 700;
       padding: 3px 8px;
       border-radius: 999px;
-      background: var(--cat-color);
-      color: #fff;
+      background: color-mix(in srgb, var(--cat-color) 22%, var(--surface));
+      box-shadow: inset 0 0 0 1px var(--cat-color);
+      color: var(--on-surface);
       display: none;
     }
     .cat-card.selected .cat-badge { display: inline-block; }
     .cat-name {
+      display: block;
       font-size: 15px;
       font-weight: 700;
       overflow-wrap: break-word;
     }
     .cat-time {
+      display: block;
       font-size: 13px;
       color: var(--on-surface-muted);
       font-variant-numeric: tabular-nums;
     }
     .progress-track {
+      display: block;
       height: 5px;
       border-radius: 99px;
       background: var(--surface-variant);
       overflow: hidden;
     }
     .progress-fill {
+      display: block;
       height: 100%;
       border-radius: 99px;
       background: var(--cat-color);
@@ -293,7 +306,7 @@
       right: 18px;
       bottom: calc(82px + var(--safe-bottom));
       background: var(--primary);
-      color: #fff;
+      color: var(--on-primary);
       border: none;
       border-radius: 18px;
       padding: 14px 18px;
@@ -305,8 +318,47 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      transition: transform 0.2s;
     }
     .fab:active { transform: scale(0.96); }
+    body[data-tab="stats"] .fab { display: none; }
+
+    /* Pasek „Cofnij” */
+    .snackbar {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: calc(82px + var(--safe-bottom));
+      max-width: 508px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 6px 6px 16px;
+      border-radius: 14px;
+      background: var(--on-surface);
+      color: var(--bg);
+      font-size: 14px;
+      z-index: 50;
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    .snackbar.open { opacity: 1; transform: none; pointer-events: auto; }
+    .snackbar.open + .fab { transform: translateY(-58px); }
+    #snackText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .snackbar button {
+      border: none;
+      background: none;
+      color: var(--inverse-primary);
+      font: inherit;
+      font-weight: 700;
+      padding: 10px 12px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
 
     /* Stats */
     .segmented {
@@ -436,7 +488,7 @@
     }
     .pill.active {
       background: var(--primary);
-      color: #fff;
+      color: var(--on-primary);
       border-color: var(--primary);
     }
     .bar-chart.dense, .bar-labels.dense { gap: 3px; }
@@ -450,6 +502,9 @@
       border-bottom: 1px solid var(--border);
     }
     .bar-col {
+      border: none;
+      background: none;
+      padding: 0;
       flex: 1;
       height: 100%;
       display: flex;
@@ -621,6 +676,7 @@
       font-size: 14px;
     }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .form-error { color: var(--danger); font-size: 12px; font-weight: 600; margin: -4px 0 12px; }
     .cat-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
     .cat-row .cat-row-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .cat-row .mini-btn.blocked { opacity: 0.35; }
@@ -630,17 +686,17 @@
     .swatch.selected { border-color: var(--on-surface); }
   </style>
 </head>
-<body>
+<body data-tab="timer">
   <header>
     <div>
       <div class="app-title">Mój Czas</div>
       <div class="app-subtitle" id="todayDateLabel">Dzisiaj</div>
     </div>
     <div class="header-actions">
-      <button class="icon-btn" id="installBtn" title="Zainstaluj na ekranie głównym" style="display:none;">📲</button>
-      <button class="icon-btn" id="categoriesBtn" title="Kategorie">⚙️</button>
-      <button class="icon-btn" id="exportBtn" title="Eksportuj kopię JSON">💾</button>
-      <button class="icon-btn" id="themeBtn" title="Zmień motyw">🌓</button>
+      <button class="icon-btn" id="installBtn" title="Zainstaluj na ekranie głównym" aria-label="Zainstaluj na ekranie głównym" style="display:none;">📲</button>
+      <button class="icon-btn" id="categoriesBtn" title="Kategorie" aria-label="Kategorie">⚙️</button>
+      <button class="icon-btn" id="exportBtn" title="Eksportuj kopię JSON" aria-label="Eksportuj kopię JSON">💾</button>
+      <button class="icon-btn" id="themeBtn" title="Zmień motyw" aria-label="Zmień motyw">🌓</button>
     </div>
   </header>
 
@@ -708,19 +764,20 @@
     </section>
   </main>
 
-  <button class="fab" id="openManualBtn">＋ Dodaj ręcznie</button>
+  <div class="snackbar" id="snackbar" role="status"><span id="snackText"></span><button id="snackUndoBtn">Cofnij</button></div>
+  <button class="fab" id="openManualBtn">+ Dodaj ręcznie</button>
 
   <nav class="bottom-nav">
     <button class="nav-item active" data-tab="timer">
-      <span class="nav-pill">⏱️</span>
+      <span class="nav-pill" aria-hidden="true">⏱️</span>
       <span>Licznik</span>
     </button>
     <button class="nav-item" data-tab="stats">
-      <span class="nav-pill">📊</span>
+      <span class="nav-pill" aria-hidden="true">📊</span>
       <span>Statystyki</span>
     </button>
     <button class="nav-item" data-tab="history">
-      <span class="nav-pill">🗂️</span>
+      <span class="nav-pill" aria-hidden="true">🗂️</span>
       <span>Historia</span>
     </button>
   </nav>
@@ -730,7 +787,7 @@
     <div class="modal-sheet">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <h3>Kategorie</h3>
-        <button class="mini-btn" id="closeCategoriesBtn">✕</button>
+        <button class="mini-btn" id="closeCategoriesBtn" aria-label="Zamknij">✕</button>
       </div>
       <div class="cat-list" id="categoryList"></div>
       <div class="row-2" style="grid-template-columns: 1fr 72px;">
@@ -755,7 +812,7 @@
     <div class="modal-sheet">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
         <h3 id="modalTitle">Dodaj wpis ręcznie</h3>
-        <button class="mini-btn" id="closeModalBtn">✕</button>
+        <button class="mini-btn" id="closeModalBtn" aria-label="Zamknij">✕</button>
       </div>
       <input type="hidden" id="editEntryId" />
       <div class="form-group">
@@ -782,6 +839,7 @@
           <input type="number" class="form-control" id="entryMinutes" min="0" max="59" value="0" />
         </div>
       </div>
+      <div class="form-error" id="entryDurationError" role="alert" hidden>Podaj czas trwania: co najmniej 1 min.</div>
       <div class="form-group">
         <label class="form-label">Notatka</label>
         <input type="text" class="form-control" id="entryNoteInput" placeholder="Np. Zabawa klockami, odbiór materiałów..." />
@@ -1000,6 +1058,20 @@
       const pct = prev > 0 ? ` (${diff > 0 ? '+' : '−'}${Math.round(Math.abs(diff) / prev * 100)}%)` : '';
       return `${diff > 0 ? '▲ +' : '▼ −'}${fmtDuration(Math.abs(diff))}${pct}`;
     }
+
+    // Suma w środku wykresu kołowego: od 100 h same godziny, żeby zmieściła się w pierścieniu
+    function fmtTotal(sec) {
+      return sec >= 360000 ? `${Math.round(sec / 3600)} h` : fmtDuration(sec);
+    }
+
+    // Nagłówek dnia w historii; dateStr = 'YYYY-MM-DD' (czas lokalny)
+    function dayHeading(dateStr, now) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const date = new Date(y, m - 1, d), today = startOfDay(now);
+      if (+date === +today) return 'Dzisiaj';
+      if (+date === +addDays(today, -1)) return 'Wczoraj';
+      return date.toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', year: y === now.getFullYear() ? undefined : 'numeric' });
+    }
     // </stats-core>
 
     // Wersja demo (GH Pages): dane tylko w pamięci, znikają po odświeżeniu
@@ -1097,24 +1169,49 @@
       return Math.floor(total);
     }
 
+    // Pasek „Cofnij” (5 s); nowy pasek zastępuje poprzedni
+    let snackUndo = null, snackTimer = null;
+    function showSnack(text, undo) {
+      document.getElementById('snackText').textContent = text;
+      document.getElementById('snackbar').classList.add('open');
+      snackUndo = undo;
+      clearTimeout(snackTimer);
+      snackTimer = setTimeout(hideSnack, 5000);
+    }
+    function hideSnack() {
+      document.getElementById('snackbar').classList.remove('open');
+      snackUndo = null;
+    }
+
     function stopAndSaveActive() {
       if (!activeSession) return;
+      const prev = activeSession;
       const elapsed = getActiveElapsedSec();
       const note = document.getElementById('sessionNote').value.trim();
+      let saved = null;
       if (elapsed >= 5) {
-        entries.unshift({
+        saved = {
           id: 'e-' + Date.now(),
           category: activeSession.category,
           date: localDateStr(new Date(activeSession.startedAt)),
           startTs: activeSession.startedAt,
           durationSec: elapsed,
           note
-        });
+        };
+        entries.unshift(saved);
       }
       activeSession = null;
       document.getElementById('sessionNote').value = '';
       saveAll();
       renderAll();
+      // Cofnij: wpis znika, a poprzednia sesja liczy dalej, jakby jej nie zatrzymano
+      if (saved) showSnack(`Zapisano: ${catById(categories, saved.category).name} ${fmtDuration(elapsed)}`, () => {
+        entries = entries.filter(e => e !== saved);
+        activeSession = prev;
+        document.getElementById('sessionNote').value = prev.note || '';
+        saveAll();
+        renderAll();
+      });
     }
 
     function startCategory(catId) {
@@ -1131,7 +1228,8 @@
         startedAt: Date.now(),
         lastResumeTs: Date.now(),
         accumulatedSec: 0,
-        paused: false
+        paused: false,
+        note: document.getElementById('sessionNote').value
       };
       saveAll();
       renderAll();
@@ -1149,6 +1247,7 @@
       }
       saveAll();
       renderTimerUI();
+      renderCategories();
     }
 
     function renderTimerUI() {
@@ -1198,21 +1297,21 @@
         const pct = sumAll > 0 ? Math.round((sec / sumAll) * 100) : 0;
         const isSel = activeSession && activeSession.category === cat.id;
         return `
-          <div class="cat-card ${i === cats.length - 1 && cats.length % 2 ? 'span-2' : ''} ${isSel ? 'selected' : ''}"
-               style="--cat-color:${cat.color}"
+          <button class="cat-card ${i === cats.length - 1 && cats.length % 2 ? 'span-2' : ''} ${isSel ? 'selected' : ''}"
+               style="--cat-color:${cat.color}" aria-pressed="${isSel ? 'true' : 'false'}"
                onclick="startCategory('${cat.id}')">
-            <div class="cat-top">
-              <div class="cat-icon">${escapeHtml(cat.icon)}</div>
+            <span class="cat-top">
+              <span class="cat-icon">${escapeHtml(cat.icon)}</span>
               <span class="cat-badge">${activeSession && activeSession.paused ? 'PAUZA' : 'AKTYWNE'}</span>
-            </div>
-            <div>
-              <div class="cat-name">${escapeHtml(cat.name)}</div>
-              <div class="cat-time">${fmtDuration(sec)} (${pct}%)</div>
-            </div>
-            <div class="progress-track">
-              <div class="progress-fill" style="width:${pct}%"></div>
-            </div>
-          </div>
+            </span>
+            <span>
+              <span class="cat-name">${escapeHtml(cat.name)}</span>
+              <span class="cat-time">${fmtDuration(sec)} (${pct}%)</span>
+            </span>
+            <span class="progress-track">
+              <span class="progress-fill" style="width:${pct}%"></span>
+            </span>
+          </button>
         `;
       }).join('');
     }
@@ -1274,7 +1373,7 @@
           offset += len;
         });
       }
-      circles += `<text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="var(--on-surface)" font-size="14" font-weight="800">${fmtDuration(totalSec)}</text>`;
+      circles += `<text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="var(--on-surface)" font-size="14" font-weight="800">${fmtTotal(totalSec)}</text>`;
       svg.innerHTML = circles;
 
       document.getElementById('donutLegend').innerHTML = cats.map(cat => {
@@ -1309,12 +1408,12 @@
           const s = b.perCat[cat.id] || 0;
           if (!s) return '';
           const hPct = (s / maxBucketSec) * 100;
-          return `<div style="height:${hPct}%;background:${cat.color};width:100%;"></div>`;
+          return `<span style="display:block;height:${hPct}%;background:${cat.color};width:100%;"></span>`;
         }).join('');
         return `
-          <div class="bar-col ${selectedBarIdx === i ? 'selected' : ''}" onclick="selectBar(${i})">
-            <div class="bar-stack" style="height:100%">${segs}</div>
-          </div>
+          <button class="bar-col ${selectedBarIdx === i ? 'selected' : ''}" onclick="selectBar(${i})" aria-label="${b.label}: ${fmtDuration(sumOf(b.perCat))}">
+            <span class="bar-stack" style="height:100%">${segs}</span>
+          </button>
         `;
       }).join('');
 
@@ -1349,7 +1448,7 @@
         grouped[e.date].push(e);
       });
 
-      const today = localDateStr();
+      const now = new Date();
       container.innerHTML = Object.keys(grouped).sort().reverse().map(date => {
         const dayEntries = grouped[date];
         const dayTotal = dayEntries.reduce((s, e) => s + e.durationSec, 0);
@@ -1367,23 +1466,39 @@
               </div>
               <div class="entry-right">
                 <span class="entry-dur">${fmtDuration(e.durationSec)}</span>
-                <button class="mini-btn" onclick="openEditModal('${e.id}')">✏️</button>
-                <button class="mini-btn" onclick="deleteEntry('${e.id}')">🗑️</button>
+                <button class="mini-btn" onclick="openEditModal('${e.id}')" aria-label="Edytuj wpis: ${escapeHtml(cat.name)}, ${timeStr}">✏️</button>
+                <button class="mini-btn" onclick="deleteEntry('${e.id}')" aria-label="Usuń wpis: ${escapeHtml(cat.name)}, ${timeStr}">🗑️</button>
               </div>
             </div>
           `;
         }).join('');
-        return `<div class="history-day">${date === today ? 'Dzisiaj' : date} • Suma: ${fmtDuration(dayTotal)}</div>${itemsHtml}`;
+        return `<div class="history-day">${dayHeading(date, now)} • Suma: ${fmtDuration(dayTotal)}</div>${itemsHtml}`;
       }).join('');
     }
 
     function deleteEntry(id) {
-      entries = entries.filter(e => e.id !== id);
+      const i = entries.findIndex(e => e.id === id);
+      if (i === -1) return;
+      const [removed] = entries.splice(i, 1);
       saveAll();
       renderAll();
+      showSnack(`Usunięto: ${catById(categories, removed.category).name} ${fmtDuration(removed.durationSec)}`, () => {
+        entries.splice(i, 0, removed);
+        saveAll();
+        renderAll();
+      });
     }
 
-    // Modal handling
+    // Arkusze: każde otwarcie dodaje wpis historii, więc ✕, tło, Esc i systemowe „wstecz” zamykają je tak samo
+    function openSheet(id) {
+      document.getElementById(id).classList.add('open');
+      history.pushState({ sheet: id }, '');
+    }
+    const closeSheets = () => document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
+    function closeSheet() {
+      if (history.state && history.state.sheet) history.back(); else closeSheets();
+    }
+
     function fillCategorySelect(selectedId) {
       const opts = activeCategories(categories);
       if (!opts.some(c => c.id === selectedId)) opts.push(catById(categories, selectedId));
@@ -1401,7 +1516,8 @@
       document.getElementById('entryHours').value = 1;
       document.getElementById('entryMinutes').value = 0;
       document.getElementById('entryNoteInput').value = '';
-      document.getElementById('entryModal').classList.add('open');
+      document.getElementById('entryDurationError').hidden = true;
+      openSheet('entryModal');
     }
 
     function openEditModal(id) {
@@ -1415,7 +1531,8 @@
       document.getElementById('entryHours').value = Math.floor(e.durationSec / 3600);
       document.getElementById('entryMinutes').value = Math.floor((e.durationSec % 3600) / 60);
       document.getElementById('entryNoteInput').value = e.note || '';
-      document.getElementById('entryModal').classList.add('open');
+      document.getElementById('entryDurationError').hidden = true;
+      openSheet('entryModal');
     }
 
     function saveModalEntry() {
@@ -1426,7 +1543,13 @@
       const h = parseInt(document.getElementById('entryHours').value || '0', 10);
       const m = parseInt(document.getElementById('entryMinutes').value || '0', 10);
       const note = document.getElementById('entryNoteInput').value.trim();
-      const durationSec = Math.max(60, h * 3600 + m * 60);
+      const old = id && entries.find(x => x.id === id);
+      let durationSec = h * 3600 + m * 60;
+      // Edycja bez zmiany pól czasu zachowuje sekundy (sesje ze stopera bywają krótsze niż 1 min)
+      if (old && h === Math.floor(old.durationSec / 3600) && m === Math.floor(old.durationSec % 3600 / 60)) durationSec = old.durationSec;
+      const err = document.getElementById('entryDurationError');
+      err.hidden = h >= 0 && m >= 0 && durationSec > 0;
+      if (!err.hidden) { document.getElementById('entryHours').focus(); return; }
       const startTs = new Date(`${date}T${time}:00`).getTime();
 
       if (id) {
@@ -1435,7 +1558,7 @@
       } else {
         entries.unshift({ id: 'e-' + Date.now(), category, date, startTs, durationSec, note });
       }
-      document.getElementById('entryModal').classList.remove('open');
+      closeSheet();
       saveAll();
       renderAll();
     }
@@ -1449,8 +1572,8 @@
           <div class="cat-icon" style="--cat-color:${c.color}">${escapeHtml(c.icon)}</div>
           <div class="cat-row-name">${escapeHtml(c.name)}</div>
           ${canDelete(categories, c.id, activeSession)
-            ? `<button class="mini-btn" onclick="removeCategory('${c.id}')" title="Usuń">🗑️</button>`
-            : `<button class="mini-btn blocked" onclick="alert('${activeSession && activeSession.category === c.id ? 'Zatrzymaj stoper, aby usunąć tę kategorię.' : 'Musi zostać co najmniej jedna kategoria.'}')">🗑️</button>`}
+            ? `<button class="mini-btn" onclick="removeCategory('${c.id}')" aria-label="Usuń kategorię: ${escapeHtml(c.name)}">🗑️</button>`
+            : `<button class="mini-btn blocked" aria-label="Usuń kategorię: ${escapeHtml(c.name)}" onclick="alert('${activeSession && activeSession.category === c.id ? 'Zatrzymaj stoper, aby usunąć tę kategorię.' : 'Musi zostać co najmniej jedna kategoria.'}')">🗑️</button>`}
         </div>`).join('');
       const colors = freeColors(categories);
       if (!colors.includes(newCatColor)) newCatColor = colors[0];
@@ -1515,16 +1638,32 @@
       a.click();
     };
 
+    // Notatka trwającej sesji przeżywa zamknięcie aplikacji
+    const sessionNote = document.getElementById('sessionNote');
+    if (activeSession) sessionNote.value = activeSession.note || '';
+    sessionNote.oninput = () => {
+      if (!activeSession) return;
+      activeSession.note = sessionNote.value;
+      store.setItem(ACTIVE_KEY, JSON.stringify(activeSession));
+    };
+
+    document.getElementById('snackUndoBtn').onclick = () => { const undo = snackUndo; hideSnack(); if (undo) undo(); };
     document.getElementById('pauseResumeBtn').onclick = togglePause;
     document.getElementById('stopSaveBtn').onclick = stopAndSaveActive;
     document.getElementById('openManualBtn').onclick = openManualModal;
-    document.getElementById('closeModalBtn').onclick = () => document.getElementById('entryModal').classList.remove('open');
+    document.getElementById('closeModalBtn').onclick = closeSheet;
     document.getElementById('saveEntryBtn').onclick = saveModalEntry;
     document.getElementById('categoriesBtn').onclick = () => {
       renderCategoryList();
-      document.getElementById('categoriesModal').classList.add('open');
+      openSheet('categoriesModal');
     };
-    document.getElementById('closeCategoriesBtn').onclick = () => document.getElementById('categoriesModal').classList.remove('open');
+    document.getElementById('closeCategoriesBtn').onclick = closeSheet;
+    window.addEventListener('popstate', closeSheets);
+    document.querySelectorAll('.modal-backdrop').forEach(m => { m.onclick = e => { if (e.target === m) closeSheet(); }; });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.modal-backdrop.open')) closeSheet(); });
+    // APK (@capacitor/app): „wstecz” zamyka arkusz, a bez arkusza zamyka aplikację jak dotąd
+    const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if (capApp) capApp.addListener('backButton', () => document.querySelector('.modal-backdrop.open') ? closeSheet() : capApp.exitApp());
     document.getElementById('addCategoryBtn').onclick = addCategoryFromForm;
     if (!DEMO) document.getElementById('seedDemoBtn').remove();
     else document.getElementById('seedDemoBtn').onclick = () => {
@@ -1544,6 +1683,7 @@
         document.querySelectorAll('.tab-view').forEach(v => v.classList.remove('active'));
         btn.classList.add('active');
         document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+        document.body.dataset.tab = btn.dataset.tab;
         renderAll();
       };
     });
