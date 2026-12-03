@@ -1145,7 +1145,8 @@
         startedAt: Date.now(),
         lastResumeTs: Date.now(),
         accumulatedSec: 0,
-        paused: false
+        paused: false,
+        note: document.getElementById('sessionNote').value
       };
       saveAll();
       renderAll();
@@ -1163,6 +1164,7 @@
       }
       saveAll();
       renderTimerUI();
+      renderCategories();
     }
 
     function renderTimerUI() {
@@ -1527,6 +1529,15 @@
       a.href = url;
       a.download = `moj-czas-backup-${localDateStr()}.json`;
       a.click();
+    };
+
+    // Notatka trwającej sesji przeżywa zamknięcie aplikacji
+    const sessionNote = document.getElementById('sessionNote');
+    if (activeSession) sessionNote.value = activeSession.note || '';
+    sessionNote.oninput = () => {
+      if (!activeSession) return;
+      activeSession.note = sessionNote.value;
+      store.setItem(ACTIVE_KEY, JSON.stringify(activeSession));
     };
 
     document.getElementById('pauseResumeBtn').onclick = togglePause;
