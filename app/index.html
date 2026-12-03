@@ -818,6 +818,29 @@
       const back = { today: a => addDays(a, -1), week: a => addDays(a, -7), month: a => addMonths(a, -1), year: a => addMonths(a, -12) }[range];
       return { start: back(start), end: back(now) };
     }
+
+    // Sekundy per kategoria dla wpisów ze start ≤ startTs < min(end, now)
+    function sumByCat(entries, start, end, now) {
+      const to = Math.min(+end, +now), out = {};
+      entries.forEach(e => {
+        if (e.startTs >= +start && e.startTs < to) out[e.category] = (out[e.category] || 0) + e.durationSec;
+      });
+      return out;
+    }
+
+    // Liczba dni od start do dnia now włącznie
+    function daysStarted(start, now) {
+      let n = 0;
+      for (let a = startOfDay(start); a <= now; a = addDays(a, 1)) n++;
+      return Math.max(1, n);
+    }
+
+    function fmtDelta(cur, prev) {
+      const diff = cur - prev;
+      if (Math.abs(diff) < 60) return 'bez zmian';
+      const pct = prev > 0 ? ` (${diff > 0 ? '+' : '−'}${Math.round(Math.abs(diff) / prev * 100)}%)` : '';
+      return `${diff > 0 ? '▲ +' : '▼ −'}${fmtDuration(Math.abs(diff))}${pct}`;
+    }
     // </stats-core>
 
     // Wersja demo (GH Pages): dane tylko w pamięci, znikają po odświeżeniu

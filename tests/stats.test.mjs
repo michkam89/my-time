@@ -94,3 +94,21 @@ test('prevWindow rolling: o długość okna, bez dziur', () => {
   assert.equal(iso(prevWindow('month', 'rolling', now).start), '2026-10-05 00:00');
   assert.equal(iso(prevWindow('year', 'rolling', now).start), '2025-01-01 00:00');
 });
+
+const E = (cat, ts, min) => ({ id: ts, category: cat, date: ts.slice(0, 10), startTs: +d(ts), durationSec: min * 60, note: '' });
+test('sumByCat: [start, min(end, now)), przyszłość pominięta', () => {
+  const es = [E('praca', '2026-12-03T09:00', 60), E('praca', '2026-12-03T18:00', 30), E('dom', '2026-12-02T23:59', 10), E('dom', '2026-12-03T00:00', 5)];
+  const s = sumByCat(es, d('2026-12-03T00:00'), d('2026-12-04T00:00'), d('2026-12-03T14:20'));
+  assert.deepEqual(s, { praca: 3600, dom: 300 });
+});
+test('daysStarted', () => {
+  assert.equal(daysStarted(d('2026-11-30T00:00'), d('2026-12-03T14:20')), 4);
+  assert.equal(daysStarted(d('2026-01-01T00:00'), d('2026-12-03T14:20')), 337);
+  assert.equal(daysStarted(d('2026-03-29T00:00'), d('2026-03-30T08:00')), 2); // zmiana czasu
+});
+test('fmtDelta', () => {
+  assert.equal(fmtDelta(7800 + 60000, 60000), '▲ +2h 10m (+13%)');
+  assert.equal(fmtDelta(19800, 21600), '▼ −30m (−8%)');
+  assert.equal(fmtDelta(3600, 0), '▲ +1h 0m');
+  assert.equal(fmtDelta(600, 600), 'bez zmian');
+});
