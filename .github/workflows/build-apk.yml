@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       ANDROID_USER_HOME: ${{ github.workspace }}/.android-home
-      SERIES: '0.1'   # podbij ręcznie dla nowej serii (np. 0.2 => v0.2.0)
+      SERIES: '0.2'   # podbij ręcznie dla nowej serii (np. 0.2 => v0.2.0)
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:

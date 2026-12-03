@@ -7,9 +7,9 @@ Prosta aplikacja na Androida do mierzenia, na co idzie Twój czas. Jedno dotkni�
 ## Funkcje
 - Stoper na żywo dla 5 kategorii: Dziecko, Budowa, Domowe sprawy, Praca, Inne
 - Pauza, wznowienie i notatka do sesji
-- Statystyki: wykres kołowy, rozkład godzinowy i 7-dniowy wykres słupkowy z filtrami
-- Historia z edycją, usuwaniem i ręcznym dodawaniem wpisów
-- Tryb jasny/ciemny, eksport kopii JSON, działanie offline
+- Statystyki: dzień, tydzień, miesiąc, rok (kalendarzowo lub kroczący), wykres kołowy, rozkład godzinowy i słupkowy, filtr z legendy
+- Historia: edycja i usuwanie po dotknięciu wpisu, ręczne dodawanie
+- Menu ⋯: kategorie, motyw (systemowy/jasny/ciemny), kopia zapasowa JSON (eksport i import), działanie offline
 - Dane tylko na telefonie (`localStorage`)
 
 ## Walkthrough
@@ -17,17 +17,17 @@ Prosta aplikacja na Androida do mierzenia, na co idzie Twój czas. Jedno dotkni�
 | 1. Licznik | 2. Stoper | 3. Statystyki |
 |---|---|---|
 | ![](site/img/1-licznik.png) | ![](site/img/2-stoper.png) | ![](site/img/3-statystyki.png) |
-| Kafelki z dzisiejszym czasem i udziałem kategorii. | Dotknij kategorię, żeby zacząć. Dotknięcie innej zapisuje bieżącą sesję. | Dzisiaj / 7 dni, filtry, szczegóły po dotknięciu słupka. |
+| Dotknij kategorię, żeby zacząć; pod spodem „Dzisiaj”. | Dotknij kategorię, żeby zacząć. Dotknięcie innej zapisuje bieżącą sesję. | Dzień / Tydzień / Miesiąc / Rok, ‹ › okresy, filtr z legendy. |
 
 | 4. Historia | 5. Ręczny wpis | 6. Tryb ciemny |
 |---|---|---|
 | ![](site/img/4-historia.png) | ![](site/img/5-reczny-wpis.png) | ![](site/img/6-ciemny.png) |
-| Sesje po dniach, ✏️ edycja, 🗑️ usuwanie. | Dopisz zapomnianą aktywność. | 🌓 zmienia motyw, 💾 eksportuje JSON. |
+| Sesje po dniach; dotknij wpis, żeby edytować lub usunąć. | Dopisz zapomnianą aktywność. | Menu ⋯: motyw, eksport i import JSON. |
 
 ## Instalacja
 **[⬇️ Pobierz najnowszą wersję (APK)](https://github.com/michkam89/my-time/releases/latest/download/MojCzas.apk)** · [wszystkie wersje](https://github.com/michkam89/my-time/releases)
 
-Proof of concept: każdy push na `main` publikuje nowe wydanie `v0.1.<numer>`. Aktualizację instaluj na poprzednią wersję, bez odinstalowywania, inaczej stracisz historię. Szczegóły w [INSTRUKCJA_INSTALACJI.md](INSTRUKCJA_INSTALACJI.md).
+Proof of concept: każdy push na `main` publikuje nowe wydanie `v<seria>.<numer>`. Aktualizację instaluj na poprzednią wersję, bez odinstalowywania, inaczej stracisz historię. Szczegóły w [INSTRUKCJA_INSTALACJI.md](INSTRUKCJA_INSTALACJI.md).
 
 ## Struktura
 - `app/`: aplikacja (jeden plik `index.html` + PWA), z której Capacitor buduje APK
