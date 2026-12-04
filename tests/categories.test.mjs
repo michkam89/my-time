@@ -7,10 +7,11 @@ import { readFileSync } from 'node:fs';
 const html = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
 const core = html.match(/\/\/ <categories-core>([\s\S]*?)\/\/ <\/categories-core>/);
 if (!core) throw new Error('Brak bloku // <categories-core> … // </categories-core> w app/index.html');
-const { CATEGORY_COLORS, DEFAULT_CATEGORIES, escapeHtml, loadCategories, activeCategories, catById, newCategoryId, canDelete, deleteCategory, statsCategories, addCategory, freeColors } = new Function(
+const { CATEGORY_COLORS, DEFAULT_CATEGORIES, escapeHtml, loadCategories, activeCategories, catById, newCategoryId, canDelete, deleteCategory, statsCategories, addCategory, freeColors, updateCategory } = new Function(
   core[1] + `; return { CATEGORY_COLORS, DEFAULT_CATEGORIES, escapeHtml, loadCategories, activeCategories, catById, newCategoryId, canDelete, deleteCategory, statsCategories,
     addCategory: typeof addCategory !== 'undefined' ? addCategory : undefined,
-    freeColors: typeof freeColors !== 'undefined' ? freeColors : undefined };`
+    freeColors: typeof freeColors !== 'undefined' ? freeColors : undefined,
+    updateCategory: typeof updateCategory !== 'undefined' ? updateCategory : undefined };`
 )();
 
 const DEF_IDS = ['dziecko', 'budowa', 'dom', 'praca', 'inne'];
@@ -94,4 +95,32 @@ test('freeColors: bez kolorów zajętych przez kategorie (też zarchiwizowane)',
 test('freeColors: wszystkie zajęte → cała paleta', () => {
   const cats = CATEGORY_COLORS.map((color, i) => ({ id: 'c' + i, name: 'C' + i, icon: 'x', color }));
   assert.deepEqual(freeColors(cats), CATEGORY_COLORS);
+});
+
+test('updateCategory: zmienia nazwę, ikonę i kolor, id zostaje, wejście bez zmian', () => {
+  const cats = defs();
+  const before = JSON.stringify(cats);
+  const next = updateCategory(cats, 'praca', { name: '  Robota ', icon: '🛠️', color: '#EF4444' });
+  assert.equal(next.length, 5);
+  assert.deepEqual(next.find(c => c.id === 'praca'), { id: 'praca', name: 'Robota', icon: '🛠️', color: '#EF4444' });
+  assert.equal(JSON.stringify(cats), before);
+});
+test('updateCategory: nazwa innej kategorii (też zarchiwizowanej) → null', () => {
+  assert.equal(updateCategory(defs(), 'praca', { name: 'dziecko ', icon: 'x', color: '#000' }), null);
+  const cats = deleteCategory(defs(), [{ category: 'dom' }], 'dom');
+  assert.equal(updateCategory(cats, 'praca', { name: 'domowe sprawy', icon: 'x', color: '#000' }), null);
+});
+test('updateCategory: dwie o tej samej nazwie, zapis własnej nazwy nie jest duplikatem', () => {
+  const list = [{ id: 's1', name: 'Sport', icon: 'a', color: '#000' }, { id: 's2', name: 'Sport', icon: 'b', color: '#111' }];
+  assert.notEqual(updateCategory(list, 's1', { name: 'Sport', icon: 'x', color: '#06B6D4' }), null);
+});
+test('updateCategory: zmiana wielkości liter własnej nazwy', () => {
+  const next = updateCategory(defs(), 'praca', { name: 'PRACA', icon: 'x', color: '#000' });
+  assert.notEqual(next, null);
+  assert.equal(next.find(c => c.id === 'praca').name, 'PRACA');
+});
+test('freeColors(cats, exceptId): kolor edytowanej kategorii jest wolny', () => {
+  const free = freeColors(defs(), 'praca');
+  assert.ok(free.includes('#4F46E5'));
+  assert.ok(!free.includes('#EC4899'));
 });

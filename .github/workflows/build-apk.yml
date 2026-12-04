@@ -11,7 +11,7 @@ permissions:
 
 # Kolejne buildy po sobie, żeby dwa nie dostały tego samego numeru wersji
 concurrency:
-  group: build-apk
+  group: build-apk-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       ANDROID_USER_HOME: ${{ github.workspace }}/.android-home
-      SERIES: '0.1'   # podbij ręcznie dla nowej serii (np. 0.2 => v0.2.0)
+      SERIES: '0.2'   # podbij ręcznie dla nowej serii (np. 0.2 => v0.2.0)
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -30,11 +30,14 @@ jobs:
         run: |
           last=$(gh release list --limit 1000 --json tagName \
             -q '[.[].tagName | ltrimstr("v" + env.SERIES + ".") | select(test("^[0-9]+$")) | tonumber] | max // -1')
-          echo "VERSION=$SERIES.$((last + 1))" >> "$GITHUB_ENV"
+          VERSION="$SERIES.$((last + 1))"
+          # Poza main: testowe APK jako artefakt, bez wydania
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then VERSION="$VERSION-test"; fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
 
       # Czerwone testy = brak wydania
       - name: Tests
@@ -55,7 +58,7 @@ jobs:
       - name: Initialize Capacitor & Android Project
         run: |
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/app
+          npm install @capacitor/core@9 @capacitor/cli@9 @capacitor/android@9 @capacitor/app@9 @capacitor/filesystem@9 @capacitor/share@9
           sed -i "s/const APP_VERSION = 'dev';/const APP_VERSION = '$VERSION';/" app/index.html
           grep -q "const APP_VERSION = '$VERSION';" app/index.html
           npx cap init "Moj Czas" "pl.mojczas.tracker" --web-dir=app
@@ -69,6 +72,7 @@ jobs:
 
       # Każdy push na main (poza dokumentacją) = nowe wydanie; /releases/latest/download/MojCzas.apk wskazuje najnowsze
       - name: Publish release
+        if: github.ref == 'refs/heads/main'
         run: |
           cp android/app/build/outputs/apk/debug/app-debug.apk MojCzas.apk
           git log -1 --format=%B > notes.md
@@ -76,3 +80,10 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "v$VERSION (${GITHUB_SHA::7})" \
             --notes-file notes.md
+
+      - name: Upload test APK
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: MojCzas-test
+          path: android/app/build/outputs/apk/debug/app-debug.apk
