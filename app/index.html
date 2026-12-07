@@ -1260,11 +1260,12 @@
       return last.getFullYear() === now.getFullYear() ? text : `${text} ${last.getFullYear()}`;
     }
 
-    // Sekundy per kategoria dla wpisów ze start ≤ startTs < min(end, now)
+    // Sekundy per kategoria: część wpisu [startTs, startTs + durationSec) w [start, min(end, now))
     function sumByCat(entries, start, end, now) {
       const to = Math.min(+end, +now), out = {};
       entries.forEach(e => {
-        if (e.startTs >= +start && e.startTs < to) out[e.category] = (out[e.category] || 0) + e.durationSec;
+        const sec = (Math.min(e.startTs + e.durationSec * 1000, to) - Math.max(e.startTs, +start)) / 1000;
+        if (sec > 0) out[e.category] = (out[e.category] || 0) + sec;
       });
       return out;
     }

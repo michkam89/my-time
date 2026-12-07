@@ -100,10 +100,17 @@ test('prevWindow rolling: przesunięte o długość okna, koniec = przesunięte 
 });
 
 const E = (cat, ts, min) => ({ id: ts, category: cat, date: ts.slice(0, 10), startTs: +d(ts), durationSec: min * 60, note: '' });
-test('sumByCat: [start, min(end, now)), przyszłość pominięta', () => {
+test('sumByCat: część wpisu w [start, min(end, now)), przyszłość pominięta', () => {
   const es = [E('praca', '2026-12-03T09:00', 60), E('praca', '2026-12-03T18:00', 30), E('dom', '2026-12-02T23:59', 10), E('dom', '2026-12-03T00:00', 5)];
   const s = sumByCat(es, d('2026-12-03T00:00'), d('2026-12-04T00:00'), d('2026-12-03T14:20'));
-  assert.deepEqual(s, { praca: 3600, dom: 300 });
+  assert.deepEqual(s, { praca: 3600, dom: 840 }); // 23:59–00:09 → 9 min do 3 grudnia
+});
+test('sumByCat: wpis 10–13 dzieli się między przedziały 9–12 i 12–15', () => {
+  const es = [E('praca', '2026-12-03T10:00', 180)];
+  const now = d('2026-12-04T00:00');
+  assert.deepEqual(sumByCat(es, d('2026-12-03T09:00'), d('2026-12-03T12:00'), now), { praca: 7200 });
+  assert.deepEqual(sumByCat(es, d('2026-12-03T12:00'), d('2026-12-03T15:00'), now), { praca: 3600 });
+  assert.deepEqual(sumByCat(es, d('2026-12-03T12:00'), d('2026-12-03T15:00'), d('2026-12-03T12:30')), { praca: 1800 });
 });
 test('daysStarted', () => {
   assert.equal(daysStarted(d('2026-11-30T00:00'), d('2026-12-03T14:20')), 4);
