@@ -2074,6 +2074,9 @@
         renderCategories(true);
       }
     }, 1000);
+    // Powrót do aplikacji z tła = wejście na zakładkę: pełne rysowanie, więc też nowa kolejność kart
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) renderAll(); });
+    if (capApp) capApp.addListener('resume', renderAll);
 
     // PWA Install prompt & Service Worker
     if (!DEMO && 'serviceWorker' in navigator) {
