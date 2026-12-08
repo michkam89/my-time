@@ -24,20 +24,21 @@ test('addMonths przycina koniec miesiąca', () => {
   assert.equal(iso(addMonths(d('2026-03-31T10:00'), -1)), '2026-02-28 10:00');
   assert.equal(iso(addMonths(d('2028-03-31T00:00'), -1)), '2028-02-29 00:00');
 });
-test('today calendar: 8 słupków od północy', () => {
+test('today calendar: 24 słupki godzinowe od północy', () => {
   const w = statsWindow('today', 'calendar', d('2026-12-03T14:20'));
   assert.equal(iso(w.start), '2026-12-03 00:00'); assert.equal(iso(w.end), '2026-12-04 00:00');
-  assert.deepEqual(w.buckets.map(b => b.label), ['00', '03', '06', '09', '12', '15', '18', '21']);
+  assert.deepEqual(w.buckets.map(b => b.label), ['00', '01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23']);
 });
 test('today rolling: 24 h do następnej pełnej godziny', () => {
   const w = statsWindow('today', 'rolling', d('2026-12-03T14:20'));
   assert.equal(iso(w.start), '2026-12-02 15:00'); assert.equal(iso(w.end), '2026-12-03 15:00');
-  assert.deepEqual(w.buckets.map(b => b.label), ['15', '18', '21', '00', '03', '06', '09', '12']);
+  assert.deepEqual(w.buckets.map(b => b.label), ['15', '16', '17', '18', '19', '20', '21', '22', '23', '00', '01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14']);
   assert.equal(iso(statsWindow('today', 'rolling', d('2026-12-03T15:00')).end), '2026-12-03 16:00');
 });
-test('today rolling przez zmianę czasu: 8 ciągłych słupków', () => {
+test('today rolling przez zmianę czasu: 23 ciągłe słupki (godzina 02 nie istnieje)', () => {
   const w = statsWindow('today', 'rolling', d('2026-03-29T12:10'));
-  assert.equal(w.buckets.length, 8);
+  assert.equal(w.buckets.length, 23);
+  assert.ok(!w.buckets.some(b => iso(b.start) === '2026-03-29 02:00'));
   w.buckets.forEach((b, i) => i && assert.equal(+b.start, +w.buckets[i - 1].end));
 });
 test('week calendar: Pn–Nd', () => {
@@ -165,7 +166,7 @@ test('statsWindow calendar z offsetem: poprzednie okresy', () => {
   const t = statsWindow('today', 'calendar', now, -2);
   assert.equal(iso(t.start), '2026-12-01 00:00');
   assert.equal(iso(t.end), '2026-12-02 00:00');
-  assert.equal(t.buckets.length, 8);
+  assert.equal(t.buckets.length, 24);
   const y = statsWindow('year', 'calendar', now, -1);
   assert.equal(iso(y.start), '2025-01-01 00:00');
   assert.equal(iso(y.end), '2026-01-01 00:00');
