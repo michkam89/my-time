@@ -7,11 +7,12 @@ import { readFileSync } from 'node:fs';
 const html = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
 const core = html.match(/\/\/ <categories-core>([\s\S]*?)\/\/ <\/categories-core>/);
 if (!core) throw new Error('Brak bloku // <categories-core> … // </categories-core> w app/index.html');
-const { CATEGORY_COLORS, DEFAULT_CATEGORIES, escapeHtml, loadCategories, activeCategories, catById, newCategoryId, canDelete, deleteCategory, statsCategories, addCategory, freeColors, updateCategory } = new Function(
+const { CATEGORY_COLORS, DEFAULT_CATEGORIES, escapeHtml, loadCategories, activeCategories, catById, newCategoryId, canDelete, deleteCategory, statsCategories, addCategory, freeColors, updateCategory, sortByTime } = new Function(
   core[1] + `; return { CATEGORY_COLORS, DEFAULT_CATEGORIES, escapeHtml, loadCategories, activeCategories, catById, newCategoryId, canDelete, deleteCategory, statsCategories,
     addCategory: typeof addCategory !== 'undefined' ? addCategory : undefined,
     freeColors: typeof freeColors !== 'undefined' ? freeColors : undefined,
-    updateCategory: typeof updateCategory !== 'undefined' ? updateCategory : undefined };`
+    updateCategory: typeof updateCategory !== 'undefined' ? updateCategory : undefined,
+    sortByTime: typeof sortByTime !== 'undefined' ? sortByTime : undefined };`
 )();
 
 const DEF_IDS = ['dziecko', 'budowa', 'dom', 'praca', 'inne'];
@@ -123,4 +124,15 @@ test('freeColors(cats, exceptId): kolor edytowanej kategorii jest wolny', () => 
   const free = freeColors(defs(), 'praca');
   assert.ok(free.includes('#4F46E5'));
   assert.ok(!free.includes('#EC4899'));
+});
+
+test('sortByTime: malejąco po czasie, remisy i zera w kolejności wejścia, bez mutacji', () => {
+  const cats = defs();
+  assert.deepEqual(ids(sortByTime(cats, { praca: 300, dom: 600, budowa: 300 })), ['dom', 'budowa', 'praca', 'dziecko', 'inne']);
+  assert.deepEqual(ids(sortByTime(cats, {})), DEF_IDS);
+  assert.deepEqual(ids(cats), DEF_IDS);
+});
+test('sortByTime: zarchiwizowana z czasem staje według czasu', () => {
+  const cats = defs().concat({ id: 'x', name: 'Stara', icon: '📦', color: '#64748B', archived: true });
+  assert.deepEqual(ids(sortByTime(cats, { x: 900, praca: 60 })), ['x', 'praca', 'dziecko', 'budowa', 'dom', 'inne']);
 });
