@@ -591,6 +591,8 @@
     }
     .bar-lbl {
       flex: 1;
+      min-width: 0;
+      white-space: nowrap;
       text-align: center;
       font-size: 11px;
       color: var(--on-surface-muted);
@@ -1225,7 +1227,7 @@
           end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() + 1);
           start = addHours(end, -24);
         } else { start = today; end = addDays(today, 1); }
-        return { start, end, buckets: splitBy(start, end, a => addHours(a, 3), hourLabel) };
+        return { start, end, buckets: splitBy(start, end, a => addHours(a, 1), hourLabel) };
       }
       if (range === 'week') {
         if (rolling) { start = addDays(today, -6); end = addDays(today, 1); }
@@ -1663,12 +1665,18 @@
 
       // Słupki (z filtrem kategorii)
       document.getElementById('distTitle').innerHTML = `Rozkład${filterCat ? ` · ${escapeHtml(filterCat.icon)} ${escapeHtml(filterCat.name)}` : ''}`;
-      const buckets = win.buckets.map(b => ({ label: b.label, perCat: sumByCat(filtered, b.start, b.end, now) }));
+      // Dzień: słupek = godzina, skala do 60 min, podpis osi co 3 h, w opisie zakres godzin
+      const hourly = statsRange === 'today';
+      const buckets = win.buckets.map(b => ({
+        label: hourly ? `${hhmm(b.start)}–${hhmm(b.end)}` : b.label,
+        axis: hourly && b.start.getHours() % 3 ? '' : b.label,
+        perCat: sumByCat(filtered, b.start, b.end, now)
+      }));
       const dense = buckets.length > 8;
       document.getElementById('barChart').classList.toggle('dense', dense);
       document.getElementById('barLabels').classList.toggle('dense', dense);
 
-      const maxBucketSec = Math.max(60, ...buckets.map(b => sumOf(b.perCat)));
+      const maxBucketSec = Math.max(hourly ? 3600 : 60, ...buckets.map(b => sumOf(b.perCat)));
       document.getElementById('barChart').innerHTML = buckets.map((b, i) => {
         const segs = cats.map(cat => {
           const s = b.perCat[cat.id] || 0;
@@ -1683,7 +1691,7 @@
         `;
       }).join('');
 
-      document.getElementById('barLabels').innerHTML = buckets.map(b => `<div class="bar-lbl">${b.label}</div>`).join('');
+      document.getElementById('barLabels').innerHTML = buckets.map(b => `<div class="bar-lbl">${b.axis}</div>`).join('');
 
       if (selectedBarIdx !== null && buckets[selectedBarIdx]) {
         const b = buckets[selectedBarIdx];
