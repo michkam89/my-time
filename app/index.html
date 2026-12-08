@@ -1528,11 +1528,13 @@
       pauseBtn.textContent = activeSession.paused ? '▶ Wznów' : '⏸ Pauza';
     }
 
-    function renderCategories() {
+    // Kolejność kart z ostatniego pełnego rysowania; ticker (keepOrder) jej nie zmienia, żeby karty nie uciekały spod palca
+    let gridOrder = [];
+    function renderCategories(keepOrder = false) {
       const today = localDateStr();
       const todayEntries = entries.filter(e => e.date === today);
       const totals = {};
-      const cats = activeCategories(categories);
+      let cats = activeCategories(categories);
       cats.forEach(c => totals[c.id] = 0);
       todayEntries.forEach(e => { totals[e.category] = (totals[e.category] || 0) + e.durationSec; });
       if (activeSession && localDateStr(new Date(activeSession.startedAt)) === today) {
@@ -1540,6 +1542,9 @@
       }
       const sumAll = Object.values(totals).reduce((a, b) => a + b, 0);
       document.getElementById('todayTotalBadge').textContent = `Dzisiaj: ${fmtDuration(sumAll)}`;
+      const rank = c => gridOrder.includes(c.id) ? gridOrder.indexOf(c.id) : Infinity;
+      cats = keepOrder ? cats.sort((a, b) => rank(a) - rank(b)) : sortByTime(cats, totals);
+      gridOrder = cats.map(c => c.id);
 
       const grid = document.getElementById('categoryGrid');
       grid.innerHTML = cats.map((cat, i) => {
@@ -1547,7 +1552,7 @@
         const pct = sumAll > 0 ? Math.round((sec / sumAll) * 100) : 0;
         const isSel = activeSession && activeSession.category === cat.id;
         return `
-          <button class="cat-card ${i === cats.length - 1 && cats.length % 2 ? 'span-2' : ''} ${isSel ? 'selected' : ''}"
+          <button class="cat-card ${i === 0 && cats.length % 2 ? 'span-2' : ''} ${isSel ? 'selected' : ''}"
                style="--cat-color:${cat.color}" aria-pressed="${isSel ? 'true' : 'false'}"
                onclick="startCategory('${cat.id}')">
             <span class="cat-top">
@@ -2063,7 +2068,7 @@
     setInterval(() => {
       if (activeSession && !activeSession.paused) {
         renderTimerUI();
-        renderCategories();
+        renderCategories(true);
       }
     }, 1000);
 
