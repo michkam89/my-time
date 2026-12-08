@@ -518,6 +518,8 @@
       font-weight: 700;
     }
     .legend-row > span:last-child { text-align: right; }
+    .legend-row.zero { color: var(--on-surface-muted); }
+    .legend-row.zero .dot { background: none; box-shadow: inset 0 0 0 2px var(--c); }
     .legend-row strong { white-space: nowrap; }
     .legend-left {
       display: flex;
@@ -527,6 +529,7 @@
     }
     .legend-left > span { overflow-wrap: break-word; }
     .dot {
+      background: var(--c);
       width: 10px;
       height: 10px;
       border-radius: 50%;
@@ -1597,7 +1600,7 @@
       const filtered = statsFilter === 'all' ? entries : entries.filter(e => e.category === statsFilter);
       const pick = o => statsFilter === 'all' ? sumOf(o) : (o[statsFilter] || 0);
       const withTime = o => Object.keys(o).filter(id => o[id] > 0);
-      const cats = statsCategories(categories, [...withTime(catTotals), ...withTime(prevTotals), ...(statsFilter === 'all' ? [] : [statsFilter])]);
+      const cats = sortByTime(statsCategories(categories, [...withTime(catTotals), ...withTime(prevTotals), ...(statsFilter === 'all' ? [] : [statsFilter])]), catTotals);
 
       document.querySelectorAll('.mode-btn').forEach((b, i) => {
         b.textContent = MODE_LABELS[statsRange][i];
@@ -1651,8 +1654,8 @@
         const diff = sec - (prevTotals[cat.id] || 0);
         const trend = Math.abs(diff) < 60 ? '' : `${diff > 0 ? '▲' : '▼'} ${fmtDuration(Math.abs(diff))}`;
         return `
-          <button class="legend-row" style="--c:${cat.color}" aria-pressed="${statsFilter === cat.id}" onclick="toggleStatsFilter('${cat.id}')">
-            <span class="legend-left"><span class="dot" style="background:${cat.color}"></span><span>${escapeHtml(cat.name)}</span></span>
+          <button class="legend-row${sec ? '' : ' zero'}" style="--c:${cat.color}" aria-pressed="${statsFilter === cat.id}" onclick="toggleStatsFilter('${cat.id}')">
+            <span class="legend-left"><span class="dot"></span><span>${escapeHtml(cat.name)}</span></span>
             <span><strong>${fmtDuration(sec)} (${pct}%)</strong><span class="trend">${trend}</span></span>
           </button>
         `;
