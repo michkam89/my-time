@@ -1551,20 +1551,26 @@
 
     // Kolejność kart z ostatniego pełnego rysowania; ticker (keepOrder) jej nie zmienia, żeby karty nie uciekały spod palca
     let gridOrder = [];
-    function renderCategories(keepOrder = false) {
+    // Suma i pasek dnia; zwraca dzisiejsze czasy kategorii
+    function renderDay() {
       const now = new Date(), dayStart = startOfDay(now), dayEnd = addDays(dayStart, 1);
       // Trwająca sesja liczy się jak wpis, który zostałby zapisany teraz
       const all = activeSession
         ? entries.concat({ category: activeSession.category, startTs: activeSession.startedAt, durationSec: getActiveElapsedSec() })
         : entries;
-      let cats = activeCategories(categories);
       const totals = {};
-      cats.forEach(c => totals[c.id] = 0);
+      activeCategories(categories).forEach(c => totals[c.id] = 0);
       Object.assign(totals, sumByCat(all, dayStart, dayEnd, now));
       const sumAll = sumOf(totals);
       document.getElementById('dayTotal').textContent = fmtDuration(sumAll);
       document.getElementById('dayHint').hidden = sumAll > 0 || !!activeSession;
       renderDayBar(daySegments(all, now), totals, sumAll, (now - dayStart) / (dayEnd - dayStart), now);
+      return totals;
+    }
+
+    function renderCategories(keepOrder = false) {
+      const totals = renderDay();
+      let cats = activeCategories(categories);
       const rank = c => gridOrder.includes(c.id) ? gridOrder.indexOf(c.id) : Infinity;
       cats = keepOrder ? cats.sort((a, b) => rank(a) - rank(b)) : sortByTime(cats, totals);
       gridOrder = cats.map(c => c.id);
@@ -2089,14 +2095,16 @@
     document.getElementById('periodPrev').onclick = () => shiftPeriod(-1);
     document.getElementById('periodNext').onclick = () => shiftPeriod(1);
 
-    // Live ticker; bez sesji raz na minutę, żeby znacznik teraz się przesuwał
-    let tickMinute = -1;
+    // Live ticker; bez sesji raz na minutę tylko pasek dnia (kafelki zostają, żeby nie gubić fokusu i dotyku), po północy wszystko
+    let tickMinute = new Date().getMinutes(), tickDay = localDateStr();
     setInterval(() => {
-      const running = activeSession && !activeSession.paused;
-      const minute = new Date().getMinutes();
-      if (running) renderTimerUI();
-      if (running || minute !== tickMinute) renderCategories(true);
-      tickMinute = minute;
+      const minute = new Date().getMinutes(), day = localDateStr();
+      if (activeSession && !activeSession.paused) {
+        renderTimerUI();
+        renderCategories(true);
+      } else if (day !== tickDay) renderAll();
+      else if (minute !== tickMinute) renderDay();
+      tickMinute = minute; tickDay = day;
     }, 1000);
     // Powrót do aplikacji z tła = wejście na zakładkę: pełne rysowanie, więc też nowa kolejność kart
     document.addEventListener('visibilitychange', () => { if (!document.hidden) renderAll(); });
