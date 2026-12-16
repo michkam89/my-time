@@ -311,7 +311,7 @@
     .day-tick.major { height: 7px; opacity: .9; }
     .day-seg { top: 22px; height: 20px; min-width: 2px; border-radius: 4px 4px 0 0; }
     .day-now { top: 16px; width: 2px; height: 27px; margin-left: -1px; background: var(--on-surface); }
-    .day-now-label { top: 0; transform: translateX(-50%); font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--on-surface); color: var(--inverse-primary); font-variant-numeric: tabular-nums; }
+    .day-now-label { top: 0; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--on-surface); color: var(--inverse-primary); font-variant-numeric: tabular-nums; }
     .day-hour { top: 51px; transform: translateX(-50%); font-size: 11px; color: var(--on-surface-muted); font-variant-numeric: tabular-nums; }
     .day-hour.first { transform: none; }
     .day-hour.last { transform: translateX(-100%); }
@@ -1543,10 +1543,11 @@
       const hhmm = now.toTimeString().slice(0, 5);
       bar.innerHTML = `<span class="day-axis"></span>${ticks}${hours}${blocks}` +
         `<span class="day-now" style="left:${pct(nowFrac)}"></span>` +
-        `<span class="day-now-label" style="left:clamp(22px, ${pct(nowFrac)}, calc(100% - 22px))">${hhmm}</span>`;
-      const parts = Object.keys(totals).filter(id => totals[id] > 0).sort((a, b) => totals[b] - totals[a])
+        // Plakietka przesunięta o swój ułamek szerokości: przy 0:00 od lewej, w południe na środku, przy 24:00 do prawej
+        `<span class="day-now-label" style="left:${pct(nowFrac)};transform:translateX(-${pct(nowFrac)})">${hhmm}</span>`;
+      const parts = Object.keys(totals).filter(id => totals[id] >= 60).sort((a, b) => totals[b] - totals[a])
         .map(id => `${catById(categories, id).name} ${fmtDuration(totals[id])}`);
-      bar.setAttribute('aria-label', sumAll > 0 ? `Dziś ${fmtDuration(sumAll)}: ${parts.join(', ')}` : 'Dziś brak pomiarów');
+      bar.setAttribute('aria-label', sumAll >= 60 ? `Dziś ${fmtDuration(sumAll)}: ${parts.join(', ')}` : 'Dziś brak pomiarów');
     }
 
     // Kolejność kart z ostatniego pełnego rysowania; ticker (keepOrder) jej nie zmienia, żeby karty nie uciekały spod palca
@@ -1589,7 +1590,7 @@
             </span>
             <span>
               <span class="cat-name">${escapeHtml(cat.name)}</span>
-              <span class="cat-time">${sec > 0 ? fmtDuration(sec) : ''}</span>
+              <span class="cat-time">${sec >= 60 ? fmtDuration(sec) : ''}</span>
             </span>
           </button>
         `;
