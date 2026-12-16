@@ -142,20 +142,7 @@
       align-items: center;
       justify-content: space-between;
     }
-    .timer-body {
-      display: grid;
-      grid-template-rows: 1fr;
-      transition: grid-template-rows 0.25s ease;
-    }
-    .timer-body-inner { min-height: 0; overflow: hidden; padding-top: 8px; }
-    .timer-card.collapsed { padding: 10px 12px; border-radius: 14px; }
-    .timer-card.collapsed .timer-body { grid-template-rows: 0fr; }
-    .timer-card.collapsed .timer-body-inner { padding-top: 0; }
-    .timer-card.collapsed .status-pill { background: none; padding: 0; color: var(--on-surface-muted); font-weight: 400; font-size: 14px; }
-    .timer-card.collapsed .pulse-dot { display: none; }
-    .timer-card.collapsed #activeCatLabel { white-space: normal; overflow: visible; }
-    .timer-card.collapsed #todayTotalBadge { font-size: 14px !important; font-weight: 700; color: var(--on-surface) !important; white-space: nowrap; }
-    @media (prefers-reduced-motion: reduce) { .timer-body { transition: none; } }
+    .timer-body-inner { padding-top: 8px; }
     .status-pill {
       display: inline-flex;
       align-items: center;
@@ -308,24 +295,27 @@
     }
     .cat-time {
       display: block;
+      min-height: 17px;
       font-size: 13px;
       color: var(--on-surface-muted);
       font-variant-numeric: tabular-nums;
     }
-    .progress-track {
-      display: block;
-      height: 5px;
-      border-radius: 99px;
-      background: var(--surface-variant);
-      overflow: hidden;
-    }
-    .progress-fill {
-      display: block;
-      height: 100%;
-      border-radius: 99px;
-      background: var(--cat-color);
-      transition: width 0.3s ease;
-    }
+
+    /* Pasek dnia */
+    .day-row { display: flex; justify-content: space-between; align-items: baseline; padding: 0 2px; font-size: 13px; color: var(--on-surface-muted); }
+    #dayTotal { font-size: 15px; font-weight: 700; color: var(--on-surface); font-variant-numeric: tabular-nums; }
+    .day-bar { position: relative; height: 64px; margin: 0 2px 12px; }
+    .day-bar > span { position: absolute; }
+    .day-axis { left: 0; right: 0; top: 42px; height: 1.5px; background: var(--on-surface-muted); opacity: .55; }
+    .day-tick { top: 43px; width: 1px; height: 4px; background: var(--on-surface-muted); opacity: .55; }
+    .day-tick.major { height: 7px; opacity: .9; }
+    .day-seg { top: 22px; height: 20px; min-width: 2px; border-radius: 4px 4px 0 0; }
+    .day-now { top: 16px; width: 2px; height: 27px; margin-left: -1px; background: var(--on-surface); }
+    .day-now-label { top: 0; transform: translateX(-50%); font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--on-surface); color: var(--inverse-primary); font-variant-numeric: tabular-nums; }
+    .day-hour { top: 51px; transform: translateX(-50%); font-size: 11px; color: var(--on-surface-muted); font-variant-numeric: tabular-nums; }
+    .day-hour.first { transform: none; }
+    .day-hour.last { transform: translateX(-100%); }
+    .day-hint { font-size: 13px; color: var(--on-surface-muted); padding: 0 2px 12px; }
 
     /* FAB */
     .fab {
@@ -783,12 +773,14 @@
   <main>
     <!-- TAB 1: TIMER -->
     <section id="tab-timer" class="tab-view active">
-      <div class="timer-card collapsed" id="timerCard">
+      <div class="day-row"><span>Dziś</span><span id="dayTotal">0m</span></div>
+      <div class="day-bar" id="dayBar" role="img"></div>
+      <div class="day-hint" id="dayHint">Dotknij kategorię, żeby zacząć mierzyć</div>
+      <div class="timer-card" id="timerCard" hidden>
         <div class="timer-top">
-          <span class="status-pill"><span class="pulse-dot"></span><span id="activeCatLabel">Dotknij kategorię, żeby zacząć mierzyć</span></span>
-          <span style="font-size:12px;color:var(--on-surface-muted);" id="todayTotalBadge">Dzisiaj: 0m</span>
+          <span class="status-pill"><span class="pulse-dot"></span><span id="activeCatLabel"></span></span>
         </div>
-        <div class="timer-body" id="timerBody" inert><div class="timer-body-inner">
+        <div class="timer-body"><div class="timer-body-inner">
         <div class="timer-display" id="timerDisplay">00:00:00</div>
         <input type="text" class="note-input" id="sessionNote" placeholder="Dodaj krótką notatkę (opcjonalnie)..." />
         <div class="timer-controls">
@@ -1515,14 +1507,11 @@
       const display = document.getElementById('timerDisplay');
       const pauseBtn = document.getElementById('pauseResumeBtn');
       const stopBtn = document.getElementById('stopSaveBtn');
-      const body = document.getElementById('timerBody');
 
+      card.hidden = !activeSession;
       if (!activeSession) {
         card.classList.remove('running', 'in-session');
-        card.classList.add('collapsed');
-        body.inert = true;
         card.style.removeProperty('--active-color');
-        label.textContent = 'Dotknij kategorię, żeby zacząć mierzyć';
         display.textContent = '00:00:00';
         pauseBtn.disabled = true;
         stopBtn.disabled = true;
@@ -1533,8 +1522,6 @@
       const cat = catById(categories, activeSession.category);
       card.style.setProperty('--active-color', cat.color);
       card.classList.add('in-session');
-      card.classList.remove('collapsed');
-      body.inert = false;
       card.classList.toggle('running', !activeSession.paused);
       label.textContent = `${cat.icon} ${cat.name}${activeSession.paused ? ' (Wstrzymano)' : ''}`;
       display.textContent = fmtHMS(getActiveElapsedSec());
@@ -1543,20 +1530,41 @@
       pauseBtn.textContent = activeSession.paused ? '▶ Wznów' : '⏸ Pauza';
     }
 
+    // Oś 0–24 h: kreski co godzinę, odcinki wpisów, znacznik teraz (nowFrac = ułamek doby)
+    function renderDayBar(segs, totals, sumAll, nowFrac, now) {
+      const bar = document.getElementById('dayBar');
+      const pct = f => `${(f * 100).toFixed(3)}%`;
+      const ticks = Array.from({ length: 25 }, (_, h) =>
+        `<span class="day-tick ${h % 6 ? '' : 'major'}" style="left:${pct(h / 24)}"></span>`).join('');
+      const hours = [0, 6, 12, 18, 24].map(h =>
+        `<span class="day-hour ${h === 0 ? 'first' : h === 24 ? 'last' : ''}" style="left:${pct(h / 24)}">${h}</span>`).join('');
+      const blocks = segs.map(s =>
+        `<span class="day-seg" style="left:${pct(s.from)};width:${pct(s.to - s.from)};background:${catById(categories, s.category).color}"></span>`).join('');
+      const hhmm = now.toTimeString().slice(0, 5);
+      bar.innerHTML = `<span class="day-axis"></span>${ticks}${hours}${blocks}` +
+        `<span class="day-now" style="left:${pct(nowFrac)}"></span>` +
+        `<span class="day-now-label" style="left:clamp(22px, ${pct(nowFrac)}, calc(100% - 22px))">${hhmm}</span>`;
+      const parts = Object.keys(totals).filter(id => totals[id] > 0).sort((a, b) => totals[b] - totals[a])
+        .map(id => `${catById(categories, id).name} ${fmtDuration(totals[id])}`);
+      bar.setAttribute('aria-label', sumAll > 0 ? `Dziś ${fmtDuration(sumAll)}: ${parts.join(', ')}` : 'Dziś brak pomiarów');
+    }
+
     // Kolejność kart z ostatniego pełnego rysowania; ticker (keepOrder) jej nie zmienia, żeby karty nie uciekały spod palca
     let gridOrder = [];
     function renderCategories(keepOrder = false) {
-      const today = localDateStr();
-      const todayEntries = entries.filter(e => e.date === today);
-      const totals = {};
+      const now = new Date(), dayStart = startOfDay(now), dayEnd = addDays(dayStart, 1);
+      // Trwająca sesja liczy się jak wpis, który zostałby zapisany teraz
+      const all = activeSession
+        ? entries.concat({ category: activeSession.category, startTs: activeSession.startedAt, durationSec: getActiveElapsedSec() })
+        : entries;
       let cats = activeCategories(categories);
+      const totals = {};
       cats.forEach(c => totals[c.id] = 0);
-      todayEntries.forEach(e => { totals[e.category] = (totals[e.category] || 0) + e.durationSec; });
-      if (activeSession && localDateStr(new Date(activeSession.startedAt)) === today) {
-        totals[activeSession.category] = (totals[activeSession.category] || 0) + getActiveElapsedSec();
-      }
-      const sumAll = Object.values(totals).reduce((a, b) => a + b, 0);
-      document.getElementById('todayTotalBadge').textContent = `Dzisiaj: ${fmtDuration(sumAll)}`;
+      Object.assign(totals, sumByCat(all, dayStart, dayEnd, now));
+      const sumAll = sumOf(totals);
+      document.getElementById('dayTotal').textContent = fmtDuration(sumAll);
+      document.getElementById('dayHint').hidden = sumAll > 0 || !!activeSession;
+      renderDayBar(daySegments(all, now), totals, sumAll, (now - dayStart) / (dayEnd - dayStart), now);
       const rank = c => gridOrder.includes(c.id) ? gridOrder.indexOf(c.id) : Infinity;
       cats = keepOrder ? cats.sort((a, b) => rank(a) - rank(b)) : sortByTime(cats, totals);
       gridOrder = cats.map(c => c.id);
@@ -1564,7 +1572,6 @@
       const grid = document.getElementById('categoryGrid');
       grid.innerHTML = cats.map((cat, i) => {
         const sec = totals[cat.id] || 0;
-        const pct = sumAll > 0 ? Math.round((sec / sumAll) * 100) : 0;
         const isSel = activeSession && activeSession.category === cat.id;
         return `
           <button class="cat-card ${i === 0 && cats.length % 2 ? 'span-2' : ''} ${isSel ? 'selected' : ''}"
@@ -1576,10 +1583,7 @@
             </span>
             <span>
               <span class="cat-name">${escapeHtml(cat.name)}</span>
-              <span class="cat-time">${fmtDuration(sec)} (${pct}%)</span>
-            </span>
-            <span class="progress-track">
-              <span class="progress-fill" style="width:${pct}%"></span>
+              <span class="cat-time">${sec > 0 ? fmtDuration(sec) : ''}</span>
             </span>
           </button>
         `;
@@ -2085,12 +2089,14 @@
     document.getElementById('periodPrev').onclick = () => shiftPeriod(-1);
     document.getElementById('periodNext').onclick = () => shiftPeriod(1);
 
-    // Live ticker
+    // Live ticker; bez sesji raz na minutę, żeby znacznik teraz się przesuwał
+    let tickMinute = -1;
     setInterval(() => {
-      if (activeSession && !activeSession.paused) {
-        renderTimerUI();
-        renderCategories(true);
-      }
+      const running = activeSession && !activeSession.paused;
+      const minute = new Date().getMinutes();
+      if (running) renderTimerUI();
+      if (running || minute !== tickMinute) renderCategories(true);
+      tickMinute = minute;
     }, 1000);
     // Powrót do aplikacji z tła = wejście na zakładkę: pełne rysowanie, więc też nowa kolejność kart
     document.addEventListener('visibilitychange', () => { if (!document.hidden) renderAll(); });
