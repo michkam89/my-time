@@ -7,13 +7,14 @@ import { readFileSync } from 'node:fs';
 const html = readFileSync(new URL('../app/index.html', import.meta.url), 'utf8');
 const core = html.match(/\/\/ <stats-core>([\s\S]*?)\/\/ <\/stats-core>/);
 if (!core) throw new Error('Brak bloku // <stats-core> … // </stats-core> w app/index.html');
-const { addMonths, periodLabel, statsWindow, prevWindow, sumByCat, daysStarted, fmtDelta, fmtTotal, dayHeading, timeRange, manualDefaults } = new Function(
+const { addMonths, periodLabel, statsWindow, prevWindow, sumByCat, daysStarted, fmtDelta, fmtTotal, dayHeading, timeRange, manualDefaults, daySegments } = new Function(
   core[1] + `; return { addMonths, statsWindow, prevWindow, sumByCat, daysStarted, fmtDelta,
     periodLabel: typeof periodLabel !== 'undefined' ? periodLabel : undefined,
     fmtTotal: typeof fmtTotal !== 'undefined' ? fmtTotal : undefined,
     dayHeading: typeof dayHeading !== 'undefined' ? dayHeading : undefined,
     timeRange: typeof timeRange !== 'undefined' ? timeRange : undefined,
-    manualDefaults: typeof manualDefaults !== 'undefined' ? manualDefaults : undefined };`
+    manualDefaults: typeof manualDefaults !== 'undefined' ? manualDefaults : undefined,
+    daySegments: typeof daySegments !== 'undefined' ? daySegments : undefined };`
 )();
 
 const d = s => new Date(s);
@@ -193,4 +194,30 @@ test('periodLabel', () => {
 });
 test('daysStarted dla pełnego miesiąca', () => {
   assert.equal(daysStarted(d('2026-11-01T00:00'), new Date(+d('2026-12-01T00:00') - 1)), 30);
+});
+
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
+const en = (category, start, durationSec) => ({ category, startTs: +d(start), durationSec });
+
+test('daySegments: ułamki doby, przycięcie do północy i do teraz, kolejność po startTs', () => {
+  const segs = daySegments([
+    en('praca', '2026-12-16T14:00', 3600),   // trwa: przycięty do 14:32
+    en('dom', '2026-12-15T10:00', 3600),     // cały wczoraj: pominięty
+    en('dziecko', '2026-12-16T06:00', 3600),
+    en('praca', '2026-12-15T23:30', 4200),   // wczoraj 23:30 – dziś 0:40
+  ], d('2026-12-16T14:32'));
+  assert.deepEqual(segs.map(s => s.category), ['praca', 'dziecko', 'praca']);
+  near(segs[0].from, 0); near(segs[0].to, 40 / 1440);
+  near(segs[1].from, 6 / 24); near(segs[1].to, 7 / 24);
+  near(segs[2].from, 14 / 24); near(segs[2].to, 872 / 1440);
+});
+test('daySegments: przycięcie do teraz na granicach doby', () => {
+  const [s] = daySegments([en('praca', '2026-12-16T23:00', 7200)], d('2026-12-17T00:00'));
+  assert.equal(s, undefined); // 17.12 o 0:00: z nowej doby jeszcze nic nie minęło
+  const [t] = daySegments([en('praca', '2026-12-16T23:00', 7200)], d('2026-12-16T23:59:59'));
+  near(t.from, 23 / 24); assert.ok(t.to < 1);
+});
+test('daySegments: doba 25 h przy zmianie czasu', () => {
+  const [s] = daySegments([en('praca', '2026-10-25T12:00', 3600)], d('2026-10-25T23:00'));
+  near(s.from, 13 / 25); near(s.to, 14 / 25);
 });

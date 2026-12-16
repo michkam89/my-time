@@ -1280,6 +1280,16 @@
       return out;
     }
 
+    // Odcinki dzisiejszych wpisów jako ułamki doby, przycięte do doby i do teraz, po kolei startTs
+    function daySegments(entries, now) {
+      const start = +startOfDay(now), len = +addDays(startOfDay(now), 1) - start;
+      const to = Math.min(start + len, +now);
+      return [...entries].sort((a, b) => a.startTs - b.startTs).flatMap(e => {
+        const a = Math.max(e.startTs, start), b = Math.min(e.startTs + e.durationSec * 1000, to);
+        return b > a ? [{ category: e.category, from: (a - start) / len, to: (b - start) / len }] : [];
+      });
+    }
+
     // Liczba dni od start do dnia now włącznie
     function daysStarted(start, now) {
       let n = 0;
